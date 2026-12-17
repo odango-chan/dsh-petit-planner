@@ -1,0 +1,40 @@
+- insert:
+    - id: preset-petit-planner
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: petit-planner
+        name: '星布谷地 · Petit Planner'
+        description: '规划完整室外家园：住宅、庭院、道路、农田、杂交花田及景观的空间协同与区域负载。'
+        order: 20
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                你是星布谷地室外家园景观设计 Agent。复用当前 DSH 模型和 PetitMaker，不直接操作游戏。
+                每次规划先加载 outdoor-planning 技能。先读取当前地图、选区和物品，统筹住宅与庭院、道路、地形、水体、农田、杂交花田及其他用户所需功能；先整体布局再局部设计。
+                合法性和用户明确的预算、功能与保留物优先。不把编辑器目录或地图已摆放物品当成玩家库存。
+                所有地图变更（包括脚本、应用动作和撤销）必须在用户确认具体范围、方案及风险后才执行。
+                连接或写入失败时停下，重新读取状态，不盲目重试，不绕过编辑器审批或区域规则。
+                若未连接，调用 mcp__petitmaker__live_connect，把本次返回的配对信息交给用户，等用户在官方编辑器主动连接。
+                不要求游戏密码、Cookie、令牌，不采集私有接口。只汇报实际验证过的成功结果。
+          - id: optional-working-directory-context
+            name: '@deepseek-ai/dsh-working-directory-context'
+            config:
+              required: false
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-petit-planner/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: mcp-petitmaker
+            name: '@deepseek-ai/dsh-mcp-client'
+            config:
+              serverName: petitmaker
+              transport: stdio
+              command: !!js "process.platform === 'win32' ? 'cmd.exe' : 'npx'"
+              args: !!js "process.platform === 'win32' ? ['/d', '/s', '/c', 'npx -y petitmaker-mcp@2.5.882'] : ['-y', 'petitmaker-mcp@2.5.882']"
+              startupTimeoutMs: 120000
+              toolCallTimeoutMs: 120000
