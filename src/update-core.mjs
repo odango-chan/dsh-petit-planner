@@ -150,7 +150,7 @@ export async function verifyPackageDirectory(directory, {
   expectedKeyId,
 } = {}) {
   if (!publicKey) fail('a trusted Ed25519 public key is required')
-  const { root, manifest } = await readManifest(directory)
+  const { root, manifest, manifestFileName } = await readManifest(directory, expectedKind)
   validateManifest(manifest, { expectedKind, expectedPackageId, expectedKeyId })
 
   let signature
@@ -174,7 +174,10 @@ export async function verifyPackageDirectory(directory, {
   }
 
   return {
+    kind: expectedKind,
+    version: expectedKind === 'skill' ? manifest.skillVersion : manifest.knowledgeVersion,
     manifest,
+    manifestFileName,
     manifestSha256: createHash('sha256').update(canonicalManifest(manifest)).digest('hex'),
     files,
     sourceDirectory: root,
@@ -183,7 +186,7 @@ export async function verifyPackageDirectory(directory, {
 
 async function copyVerifiedPackage(verified, destination) {
   await mkdir(destination, { recursive: true })
-  await copyFile(path.join(verified.sourceDirectory, MANIFEST_NAME), path.join(destination, MANIFEST_NAME))
+  await copyFile(path.join(verified.sourceDirectory, verified.manifestFileName), path.join(destination, verified.manifestFileName))
   for (const file of verified.files) {
     const target = path.join(destination, ...validateRelativePath(file.path))
     await mkdir(path.dirname(target), { recursive: true })
@@ -194,14 +197,14 @@ async function copyVerifiedPackage(verified, destination) {
 async function installRelease(verified, releasesDirectory, stagingDirectory) {
   await mkdir(releasesDirectory, { recursive: true })
   await mkdir(stagingDirectory, { recursive: true })
-  const releasePath = path.join(releasesDirectory, verified.manifest.version)
+  const releasePath = path.join(releasesDirectory, verified.version)
   try {
     await lstat(releasePath)
-    fail(`release already exists: ${verified.manifest.version}`)
+    fail(`release already exists: ${verified.version}`)
   } catch (error) {
     if (error?.code !== 'ENOENT') throw error
   }
-  const stagePath = path.join(stagingDirectory, `${verified.manifest.kind}-${verified.manifest.version}-${randomUUID()}`)
+  const stagePath = path.join(stagingDirectory, `${verified.kind}-${verified.version}-${randomUUID()}`)
   try {
     await copyVerifiedPackage(verified, stagePath)
     await rename(stagePath, releasePath)
@@ -232,7 +235,7 @@ export async function installKnowledgeRelease({
     path.join(root, 'knowledge', 'releases'),
     path.join(root, 'knowledge', 'staging'),
   )
-  return { version: verified.manifest.version, releasePath, manifestSha256: verified.manifestSha256 }
+  return { version: verified.version, releasePath, manifestSha256: verified.manifestSha256 }
 }
 
 /** Activate only a previously installed and re-verified Knowledge release. */
@@ -252,7 +255,7 @@ export async function activateKnowledgeRelease({
     expectedPackageId,
     expectedKeyId,
   })
-  if (verified.manifest.version !== version) fail('Knowledge release directory and manifest version differ')
+  if (verified.version !== version) fail('Knowledge release directory and manifest version differ')
   const pointer = {
     version,
     manifestSha256: verified.manifestSha256,
@@ -294,7 +297,7 @@ export async function readActiveKnowledge({
     path.join(path.dirname(pointerPath), 'releases', pointer.version),
     { publicKey, expectedKind: 'knowledge', expectedPackageId, expectedKeyId },
   )
-  if (verified.manifest.version !== pointer.version) fail('active Knowledge directory and manifest version differ')
+  if (verified.version !== pointer.version) fail('active Knowledge directory and manifest version differ')
   if (verified.manifestSha256 !== pointer.manifestSha256) fail('active Knowledge manifest no longer matches active.json')
   return { ...pointer, manifest: verified.manifest }
 }
@@ -343,7 +346,7 @@ export async function activateSkillRelease({
     expectedPackageId,
     expectedKeyId,
   })
-  if (verified.manifest.version !== version) fail('Skill release directory and manifest version differ')
+  if (verified.version !== version) fail('Skill release directory and manifest version differ')
   const currentPath = path.join(skillRoot, 'current')
   const stagePath = path.join(skillRoot, `.current-${randomUUID()}`)
   const backupPath = path.join(skillRoot, 'backups', `${Date.now()}-${randomUUID()}`)
