@@ -30,6 +30,8 @@ assert manifest["exports"]["./remote"] == "./src/remote.mjs"
 assert manifest["exports"]["./client"] == "./lib/client.js"
 assert manifest["dsh"]["client"]["platform"] == "web"
 assert manifest["dsh"]["client"]["immediately"] is True
+assert manifest["dsh"]["client"]["inject"] == ["@deepseek-ai/dsh-api-gateway"]
+assert "@deepseek-ai/dsh-api-gateway/client" in manifest["dsh"]["client"]["external"]
 assert "@deepseek-ai/dsh-typert-protocol" in manifest["peerDependencies"]
 assert manifest["devDependencies"]["@deepseek-ai/dsh-typert-protocol"] == "0.3.0-rc.3"
 assert "@deepseek-ai/dsh-typert-protocol/remote-info" not in manifest["dsh"]["client"]["external"]
