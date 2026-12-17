@@ -6,7 +6,7 @@ Status: implemented as an isolated local core; DSH Host/Client wiring and remote
 
 This slice provides the security-sensitive local primitives for separately versioned Skill and Knowledge packages:
 
-- Ed25519 manifest verification over canonical JSON (the signature value is omitted, while `algorithm` and `keyId` remain signed; object keys are recursively sorted).
+- Ed25519 manifest verification over canonical JSON (the entire `signature` field is excluded; object keys are recursively sorted). The caller separately pins the expected trusted `keyId` and public key.
 - SHA-256 and optional byte-size verification for every manifest-listed file.
 - Path traversal, absolute path, drive-prefix, backslash, NUL, duplicate-path and symbolic-link rejection.
 - Immutable versioned release directories.
@@ -14,7 +14,7 @@ This slice provides the security-sensitive local primitives for separately versi
 - Skill activation through a staged directory swap, preserving the previous active directory for recovery/rollback.
 - Startup recovery of the most recent retained Skill directory if a process was interrupted between directory renames.
 
-No network requests are made. No release source or signing key is embedded. Callers must supply a trusted public key and a locally staged package directory.
+No network requests are made. No release source or signing key is embedded. Callers must supply a trusted Ed25519 public key, its expected `keyId`, and a locally staged package directory.
 
 ## Package manifest
 
@@ -41,7 +41,7 @@ Skill package:
 }
 ```
 
-Knowledge package uses `kind: "knowledge"`, `packageId: "petit-planner-knowledge"` and `knowledgeSchemaVersion`. It should also carry its game version, release notes, source revision and full payload file list. The manifest signature covers every manifest field and the signature metadata (`algorithm`, `keyId`), excluding only the signature value itself; each listed file is verified by SHA-256 and optional byte size.
+Knowledge package uses `kind: "knowledge"`, `packageId: "petit-planner-knowledge"` and `knowledgeSchemaVersion`. It should also carry its game version, release notes, source revision and full payload file list. The manifest signature covers every manifest field except the entire `signature` object; `algorithm` must be `Ed25519`, and `keyId` must exactly match the caller's trusted key identity. The caller supplies both the trusted public key and expected key ID; each listed file is verified by SHA-256 and optional byte size.
 
 ## Local data layout
 
@@ -62,7 +62,7 @@ $DSH_HOME/data/petit-planner/
 
 `src/update-core.mjs` exports:
 
-- `verifyPackageDirectory(directory, options)`
+- `verifyPackageDirectory(directory, { publicKey, expectedKeyId, expectedKind?, expectedPackageId? })`
 - `installSkillRelease(options)`
 - `activateSkillRelease(options)`
 - `rollbackSkillDirectory(dataDirectory)`
