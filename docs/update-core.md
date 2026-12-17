@@ -100,7 +100,7 @@ Status: Host and Client status-page sources are implemented; real DSH 0.3.0-rc.3
   - `petitPlanner.checkUpdates()`: current release-source availability.
 - The Host registers that contribution through `ctx.typert.remotes.register()`; the Client mounts the same contribution through `ctx.remote.$mount(TYPERT_REMOTE)`. No custom HTTP endpoint or second RPC channel is introduced.
 - Both methods are Owner-only. They are read-only in this slice.
-- The Client adds a Plugins-page `plugins.row.config` row under `dsh-petit-planner-profile#petit-planner-updater`, showing Plugin / Skill / Knowledge versions, Skill and Knowledge activation states, and release-source availability. It exposes a user-triggered Check Updates action; the Host currently returns `SOURCE_UNAVAILABLE`.
+- The Client adds a Plugins-page `plugins.row.config` row under `dsh-petit-planner#petit-planner-updater`, showing Plugin / Skill / Knowledge versions, Skill and Knowledge activation states, and release-source availability. It exposes a user-triggered Check Updates action; the Host currently returns `SOURCE_UNAVAILABLE`.
 - Since no Skill or Knowledge release channel has been selected, `checkUpdates()` returns `SOURCE_UNAVAILABLE` without making a network request.
 
 ### Skill provider roots
@@ -129,7 +129,7 @@ This slice must not be described as a completed Host/Client loop or as an accept
 
 - Added `src/client/index.mjs` as the Client entry with plugin name `petit-planner-updater`.
 - The Client mounts the shared Typert contribution with `ctx.remote.$mount(TYPERT_REMOTE)` and calls only the two read-only Host methods.
-- Added a Plugins-page `plugins.row.config` slot registration keyed to `dsh-petit-planner-profile#petit-planner-updater`.
+- Added a Plugins-page `plugins.row.config` slot registration keyed to `dsh-petit-planner#petit-planner-updater`.
 - The page shows independent Plugin / Skill / Knowledge versions and Skill / Knowledge activation states, release-source configuration, and an explicit Check Updates button.
 - Added a reproducible esbuild wrapper that emits `lib/client.js` in the DSH Client ModuleLoader factory format. DSH modules remain external through `dsh.client.external`; the Typert `remote-info` subpath is provided by the DSH module table.
 - The CI installs package dependencies, builds the Client module, then runs `npm pack --dry-run` on Ubuntu and Windows.
