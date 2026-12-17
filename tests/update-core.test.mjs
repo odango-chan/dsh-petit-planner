@@ -32,7 +32,7 @@ function makeManifest({ kind, packageId, version, payloadPath, payload, privateK
   }]
   const common = {
     publishedAt: '2026-12-17T00:00:00.000Z',
-    minimumPluginApi: '1',
+    minimumPluginApi: '1.0.0',
     releaseNotes: 'Test release.',
     files,
   }
@@ -41,14 +41,14 @@ function makeManifest({ kind, packageId, version, payloadPath, payload, privateK
       skillId: packageId,
       skillVersion: version,
       skillFormatVersion: '1',
-      supportedKnowledgeSchema: '1',
+      supportedKnowledgeSchema: '^1.0.0',
       dshCompatibility: '>=0.3.0-rc.3 <0.4.0',
       ...common,
     }
     : {
       packageId,
       knowledgeVersion: version,
-      knowledgeSchemaVersion: '1',
+      knowledgeSchemaVersion: '1.0.0',
       gameVersion: '1.x',
       sourceRevision: 'test-revision',
       ...common,
@@ -88,6 +88,13 @@ const keys = generateKeyPairSync('ed25519')
 const publicKey = keys.publicKey
 const privateKey = keys.privateKey
 const expectedKeyId = 'test-key-1'
+const compatibility = {
+  pluginApiVersion: '1.0.0',
+  skillFormatVersion: '1',
+  knowledgeSchemaVersion: '1.0.0',
+  dshVersion: '0.3.0-rc.3',
+  gameVersion: '1.0.0',
+}
 
 test('verifies signed package manifest and every listed file', async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-verify-'))
@@ -97,7 +104,7 @@ test('verifies signed package manifest and every listed file', async (t) => {
     publicKey,
     expectedKind: 'knowledge',
     expectedPackageId: 'petit-planner-knowledge',
-    expectedKeyId,
+    expectedKeyId, compatibility,
   })
   assert.equal(verified.manifest.knowledgeVersion, '1.0.0')
   assert.equal(verified.files.length, 1)
@@ -112,8 +119,37 @@ test('rejects signature metadata tampering', async (t) => {
   manifest.signature.keyId = 'untrusted-key-id'
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2))
   await assert.rejects(
-    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge', expectedKeyId }),
+    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge', expectedKeyId, compatibility, compatibility }),
     /unexpected signing keyId/,
+  )
+})
+
+test('rejects Skill releases outside the installed DSH compatibility range', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-dsh-compat-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const directory = await fixturePackage(root, {
+    kind: 'skill', packageId: 'outdoor-planning', version: '2.0.0',
+    payloadPath: 'outdoor-planning/SKILL.md', payload: 'skill\\n', privateKey,
+  })
+  await assert.rejects(
+    verifyPackageDirectory(directory, {
+      publicKey, expectedKind: 'skill', expectedPackageId: 'outdoor-planning',
+      expectedKeyId, compatibility: { ...compatibility, dshVersion: '0.2.0' },
+    }),
+    /incompatible with the installed DSH version/,
+  )
+})
+
+test('rejects Knowledge releases for a different configured game version', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-game-compat-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const directory = await fixturePackage(root, { privateKey })
+  await assert.rejects(
+    verifyPackageDirectory(directory, {
+      publicKey, expectedKind: 'knowledge', expectedPackageId: 'petit-planner-knowledge',
+      expectedKeyId, compatibility: { ...compatibility, gameVersion: '2.0.0' },
+    }),
+    /incompatible with the configured game version/,
   )
 })
 
@@ -123,7 +159,7 @@ test('rejects payload tampering even when the manifest signature remains valid',
   const directory = await fixturePackage(root, { privateKey })
   await writeFile(path.join(directory, 'catalog/items.jsonl'), '{"id":"tampered"}\n')
   await assert.rejects(
-    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge', expectedKeyId }),
+    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge', expectedKeyId, compatibility, compatibility }),
     /SHA-256 mismatch/,
   )
 })
@@ -136,7 +172,7 @@ test('rejects path traversal in a signed manifest', async (t) => {
     payloadPath: '../outside.json',
   })
   await assert.rejects(
-    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge', expectedKeyId }),
+    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge', expectedKeyId, compatibility, compatibility }),
     /unsafe manifest path/,
   )
 })
@@ -146,19 +182,19 @@ test('installs Knowledge as an immutable release and atomically activates its po
   t.after(() => rm(root, { recursive: true, force: true }))
   const sourceDirectory = await fixturePackage(root, { privateKey })
   const dataDirectory = path.join(root, 'dsh-data')
-  const installed = await installKnowledgeRelease({ sourceDirectory, dataDirectory, publicKey, expectedKeyId })
+  const installed = await installKnowledgeRelease({ sourceDirectory, dataDirectory, publicKey, expectedKeyId, compatibility, compatibility })
   assert.equal(installed.version, '1.0.0')
 
-  const pointer = await activateKnowledgeRelease({ dataDirectory, version: '1.0.0', publicKey, expectedKeyId })
+  const pointer = await activateKnowledgeRelease({ dataDirectory, version: '1.0.0', publicKey, expectedKeyId, compatibility, compatibility })
   assert.equal(pointer.version, '1.0.0')
-  const active = await readActiveKnowledge({ dataDirectory, publicKey, expectedKeyId })
+  const active = await readActiveKnowledge({ dataDirectory, publicKey, expectedKeyId, compatibility, compatibility })
   assert.equal(active.manifest.knowledgeVersion, '1.0.0')
   assert.equal(await readFile(path.join(installed.releasePath, 'catalog/items.jsonl'), 'utf8'), '{"id":"flower-daisy"}\n')
 
   const nextSource = await fixturePackage(root, { privateKey, version: '1.1.0', payload: '{"id":"flower-rose"}\n' })
-  await installKnowledgeRelease({ sourceDirectory: nextSource, dataDirectory, publicKey, expectedKeyId })
-  await activateKnowledgeRelease({ dataDirectory, version: '1.1.0', publicKey, expectedKeyId })
-  const nextActive = await readActiveKnowledge({ dataDirectory, publicKey, expectedKeyId })
+  await installKnowledgeRelease({ sourceDirectory: nextSource, dataDirectory, publicKey, expectedKeyId, compatibility, compatibility })
+  await activateKnowledgeRelease({ dataDirectory, version: '1.1.0', publicKey, expectedKeyId, compatibility, compatibility })
+  const nextActive = await readActiveKnowledge({ dataDirectory, publicKey, expectedKeyId, compatibility, compatibility })
   assert.equal(nextActive.manifest.knowledgeVersion, '1.1.0')
 })
 
@@ -178,8 +214,8 @@ test('activates Skill only from a verified release and retains the previous dire
     payload: 'new skill\n',
     privateKey,
   })
-  const installed = await installSkillRelease({ sourceDirectory, dataDirectory, publicKey, expectedKeyId })
-  const activated = await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey, expectedKeyId })
+  const installed = await installSkillRelease({ sourceDirectory, dataDirectory, publicKey, expectedKeyId, compatibility, compatibility })
+  const activated = await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey, expectedKeyId, compatibility, compatibility })
 
   assert.equal(activated.version, '2.0.0')
   assert.equal(JSON.parse(await readFile(path.join(dataDirectory, 'skills', 'current', 'skill-manifest.json'), 'utf8')).skillVersion, '2.0.0')
@@ -204,8 +240,8 @@ test('rolls back to the retained Skill directory and keeps the replaced version'
     payload: 'new skill\n',
     privateKey,
   })
-  await installSkillRelease({ sourceDirectory, dataDirectory, publicKey, expectedKeyId })
-  await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey, expectedKeyId })
+  await installSkillRelease({ sourceDirectory, dataDirectory, publicKey, expectedKeyId, compatibility, compatibility })
+  await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey, expectedKeyId, compatibility, compatibility })
 
   const rollback = await rollbackSkillDirectory(dataDirectory)
   assert.equal(await readFile(path.join(dataDirectory, 'skills', 'current', 'outdoor-planning', 'SKILL.md'), 'utf8'), 'old skill\n')
