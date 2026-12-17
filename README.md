@@ -1,5 +1,57 @@
 # dsh-petit-planner
 
-星布谷地场景规划助手：复用 DeepSeek Harness 和 PetitMaker，独立 Agent Preset。
+星布谷地室外规划助手。在 DeepSeek Harness 中增加「星布谷地 · Petit Planner」模式，通过 PetitMaker MCP 操作谷地工坊的当前地图，以其原有 3D 编辑器展示结果。非游戏官方插件，不修改游戏或 DSH 本体。
 
-初始仓库；Demo 在独立开发分支完成后提交 PR。
+## Demo 安装
+
+验证基线：DSH 0.3.0-rc.3（目标版本）、PetitMaker MCP 2.5.882（已验证协议）、Node 24.24.0。使用 DSH 的现有 Web profile 和模型；不需要另外填写模型 API Key。须在浏览器和 DSH 同一电脑运行，建议 Chrome/Edge；需要 npm 可访问。以下 DSH 安装步骤待真实环境验收。
+
+1. 克隆本仓库，检出 Demo 分支；执行 `npm pack`，生成 `dsh-petit-planner-0.1.0.tgz`。
+2. 将这个本地 tarball 作为 DSH Bundle 安装到 Web profile（将绝对路径替换为实际路径）：
+
+   ```sh
+   dsh plugin --profile web add /absolute/path/dsh-petit-planner-0.1.0.tgz
+   ```
+
+   Windows 使用对应的绝对路径并加引号。若所用 DSH 版本不接受本地文件路径，不要尝试修改全局配置；记录版本并使用 Creator 模式或提供的本地 Bundle 安装机制复核。若提示重启，则重启 Web profile。
+3. 新建 DSH 会话，选择「星布谷地 · Petit Planner」，说“连接谷地工坊，先不修改任何地图”。
+4. 打开助手返回的官方谷地工坊配对链接，或在 [petitmaker.cc](https://petitmaker.cc/) / [petitmaker.com.cn](https://petitmaker.com.cn/) 的外部智能体面板输入本次配对码；亲自点击连接，按浏览器要求允许本地网络访问。配对码只在本次使用，不要公开。
+5. 打开室外地图的副本，在编辑器圈选区域，保留编辑审批；使用下方示例。先确认方案再修改，最后在原编辑器切换 3D 检查效果。
+
+固定的 MCP 版本避免无提示执行任意新发布程序。npx 在首次执行时从 npm 获取该版本。若官方站点与 MCP 版本不兼容，停止并显式更新版本，重新执行协议测试，不绕过版本校验。
+
+## 示例
+
+> 先读取选区、区域负载与现有物品。保留原有道路及可用花田；我想要杂交田和好看的观赏花田，维护时方便通行。先给我功能优先和美观优先两套方案，材料仅使用我确认拥有的物品；不确定的负载和杂交规则单独列出，不要修改地图。
+
+确认后可说：“按方案 B，只修改当前选区，先做一小块并验证建造检查，再停下来让我看 3D。”
+
+## 数据边界
+
+- `petitmaker://map` 是编辑器地图与负载概况；目录的 load 与未知负载标记、现有地图的区域约束来自 PetitMaker，不等于实机测量。
+- `get_objects` 是摆放对象，不是玩家仓库。库存及游戏规则由玩家补充。当前不接游戏账号，也不支持自动同步衣柜。
+- 地图写入须先经用户确认具体方案；这是 Agent 指令约束，不是强制授权沙箱。请同时启用 PetitMaker 的编辑审批；工具错误后停止核对，禁止盲重试。
+- 模型不支持读图时使用结构化地图读取；3D 审美验收由用户在 PetitMaker 进行。
+- 只使用公开 MCP 协议，没有复制 PetitMaker 的代码、游戏素材或资产。
+
+## 验证
+
+```sh
+python3 -m pip install pyyaml
+npm test
+npm pack --dry-run
+npm pack petitmaker-mcp@2.5.882
+# 将该 tgz 解压到临时目录，使用解压出的 package/petitmaker-mcp.mjs
+npm run test:mcp -- /path/to/package/petitmaker-mcp.mjs
+```
+
+静态检查 + 实际 MCP 握手、工具与资源发现、未连接读取拒绝及配对链接生成已通过。真实 DSH 模式注册、配对后的地图读写、Windows 以及 3D 截图均需要实际联调，不将其标记成通过。
+
+卸载使用 DSH Plugins 页面移除 Bundle（如需重启，按提示执行）。该 Bundle 不改变默认 Preset。
+
+## 上游资料
+
+- [DSH Bundle](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/bundle)
+- [DSH Agent Preset](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/preset/agent-preset)
+- [DSH MCP Client](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-client)
+- [PetitMaker](https://github.com/Stry233/PetitMaker) — reviewed upstream commit b334d02681a93476af30f55582883b2c6470b141
