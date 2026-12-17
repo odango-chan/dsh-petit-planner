@@ -104,7 +104,7 @@ Status: Host and Client status-page sources are implemented; real DSH 0.3.0-rc.3
 - The shared `src/remote.mjs` defines the explicit DSH Typert contribution and JSON schemas for:
   - `petitPlanner.getStatus()`: local Plugin / Skill / Knowledge version and activation state.
   - `petitPlanner.checkUpdates()`: current release-source availability.
-- The Host registers that contribution through `ctx.typert.remotes.register()`; the Client mounts the same contribution through `ctx.remote.$mount(TYPERT_REMOTE)`. No custom HTTP endpoint or second RPC channel is introduced.
+- The DSH package Loader imports `./typert` and registers its strict Host `TYPERT` contribution in `ctx.typert.local`; that contribution reuses the same invocation descriptors as `./remote`. The Client mounts `TYPERT_REMOTE` through `ctx.remote.$mount()`. No custom HTTP endpoint, second RPC channel or source-mode fallback is introduced.
 - Both methods are Owner-only. They are read-only in this slice.
 - The Client adds a Plugins-page `plugins.row.config` row under `dsh-petit-planner#petit-planner-updater`, showing Plugin / Skill / Knowledge versions, Skill and Knowledge activation states, and release-source availability. It exposes a user-triggered Check Updates action; the Host currently returns `SOURCE_UNAVAILABLE`.
 - Since no Skill or Knowledge release channel has been selected, `checkUpdates()` returns `SOURCE_UNAVAILABLE` without making a network request.
