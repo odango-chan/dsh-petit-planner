@@ -56,8 +56,11 @@ async function fixturePackage(root, {
   privateKey,
 } = {}) {
   const directory = path.join(root, `package-${kind}-${version}`)
-  await mkdir(path.join(directory, path.dirname(payloadPath)), { recursive: true })
-  await writeFile(path.join(directory, payloadPath), payload)
+  await mkdir(directory, { recursive: true })
+  if (!payloadPath.split('/').includes('..')) {
+    await mkdir(path.join(directory, path.dirname(payloadPath)), { recursive: true })
+    await writeFile(path.join(directory, payloadPath), payload)
+  }
   const manifest = makeManifest({ kind, packageId, version, payloadPath, payload, privateKey })
   await writeFile(path.join(directory, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   return directory
