@@ -14,6 +14,7 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import path from 'node:path'
+import { gte, satisfies, valid } from 'semver'
 
 const MANIFEST_NAMES = Object.freeze({ skill: 'skill-manifest.json', knowledge: 'manifest.json' })
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
@@ -121,6 +122,39 @@ function validateManifest(manifest, {
   }
 }
 
+function assertCompatibility(manifest, expectedKind, compatibility) {
+  if (!isRecord(compatibility)) fail('a compatibility context is required before package activation')
+  const { pluginApiVersion } = compatibility
+  if (!valid(pluginApiVersion) || !valid(manifest.minimumPluginApi)) {
+    fail('valid pluginApiVersion and minimumPluginApi are required')
+  }
+  if (!gte(pluginApiVersion, manifest.minimumPluginApi)) fail('package requires a newer Plugin API')
+
+  if (expectedKind === 'skill') {
+    if (typeof compatibility.skillFormatVersion !== 'string'
+      || compatibility.skillFormatVersion !== manifest.skillFormatVersion) {
+      fail('Skill format is not supported by this Plugin')
+    }
+    if (!valid(compatibility.knowledgeSchemaVersion)
+      || !satisfies(compatibility.knowledgeSchemaVersion, manifest.supportedKnowledgeSchema, { includePrerelease: true })) {
+      fail('Skill does not support the active Knowledge schema')
+    }
+    if (!valid(compatibility.dshVersion)
+      || !satisfies(compatibility.dshVersion, manifest.dshCompatibility, { includePrerelease: true })) {
+      fail('Skill is incompatible with the installed DSH version')
+    }
+    return
+  }
+
+  if (compatibility.knowledgeSchemaVersion !== manifest.knowledgeSchemaVersion) {
+    fail('Knowledge schema is incompatible with this Plugin')
+  }
+  if (!valid(compatibility.gameVersion)
+    || !satisfies(compatibility.gameVersion, manifest.gameVersion, { includePrerelease: true })) {
+    fail('Knowledge package is incompatible with the configured game version')
+  }
+}
+
 async function readManifest(directory, expectedKind) {
   if (!Object.hasOwn(MANIFEST_NAMES, expectedKind)) fail('expectedKind must be skill or knowledge')
   const root = path.resolve(directory)
@@ -148,10 +182,12 @@ export async function verifyPackageDirectory(directory, {
   expectedKind,
   expectedPackageId,
   expectedKeyId,
+  compatibility,
 } = {}) {
   if (!publicKey) fail('a trusted Ed25519 public key is required')
   const { root, manifest, manifestFileName } = await readManifest(directory, expectedKind)
   validateManifest(manifest, { expectedKind, expectedPackageId, expectedKeyId })
+  assertCompatibility(manifest, expectedKind, compatibility)
 
   let signature
   try {
@@ -222,12 +258,14 @@ export async function installKnowledgeRelease({
   publicKey,
   expectedPackageId = 'petit-planner-knowledge',
   expectedKeyId,
+  compatibility,
 }) {
   const verified = await verifyPackageDirectory(sourceDirectory, {
     publicKey,
     expectedKind: 'knowledge',
     expectedPackageId,
     expectedKeyId,
+    compatibility,
   })
   const root = path.resolve(dataDirectory)
   const releasePath = await installRelease(
@@ -245,6 +283,7 @@ export async function activateKnowledgeRelease({
   publicKey,
   expectedPackageId = 'petit-planner-knowledge',
   expectedKeyId,
+  compatibility,
 }) {
   if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) fail('invalid Knowledge version')
   const root = path.resolve(dataDirectory)
@@ -254,6 +293,7 @@ export async function activateKnowledgeRelease({
     expectedKind: 'knowledge',
     expectedPackageId,
     expectedKeyId,
+    compatibility,
   })
   if (verified.version !== version) fail('Knowledge release directory and manifest version differ')
   const pointer = {
@@ -280,6 +320,7 @@ export async function readActiveKnowledge({
   publicKey,
   expectedPackageId = 'petit-planner-knowledge',
   expectedKeyId,
+  compatibility,
 }) {
   const pointerPath = path.join(path.resolve(dataDirectory), 'knowledge', 'active.json')
   let pointer
@@ -295,7 +336,7 @@ export async function readActiveKnowledge({
   }
   const verified = await verifyPackageDirectory(
     path.join(path.dirname(pointerPath), 'releases', pointer.version),
-    { publicKey, expectedKind: 'knowledge', expectedPackageId, expectedKeyId },
+    { publicKey, expectedKind: 'knowledge', expectedPackageId, expectedKeyId, compatibility },
   )
   if (verified.version !== pointer.version) fail('active Knowledge directory and manifest version differ')
   if (verified.manifestSha256 !== pointer.manifestSha256) fail('active Knowledge manifest no longer matches active.json')
@@ -309,12 +350,14 @@ export async function installSkillRelease({
   publicKey,
   expectedPackageId = 'outdoor-planning',
   expectedKeyId,
+  compatibility,
 }) {
   const verified = await verifyPackageDirectory(sourceDirectory, {
     publicKey,
     expectedKind: 'skill',
     expectedPackageId,
     expectedKeyId,
+    compatibility,
   })
   const root = path.resolve(dataDirectory)
   const releasePath = await installRelease(
@@ -335,6 +378,7 @@ export async function activateSkillRelease({
   publicKey,
   expectedPackageId = 'outdoor-planning',
   expectedKeyId,
+  compatibility,
 }) {
   if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) fail('invalid Skill version')
   const root = path.resolve(dataDirectory)
@@ -345,6 +389,7 @@ export async function activateSkillRelease({
     expectedKind: 'skill',
     expectedPackageId,
     expectedKeyId,
+    compatibility,
   })
   if (verified.version !== version) fail('Skill release directory and manifest version differ')
   const currentPath = path.join(skillRoot, 'current')
