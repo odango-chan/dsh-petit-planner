@@ -36,9 +36,13 @@ function makeManifest({ kind, packageId, version, payloadPath, payload, privateK
       size: Buffer.byteLength(payload),
     }],
   }
+  const signedContent = {
+    ...manifest,
+    signature: { algorithm: 'Ed25519', keyId: 'test-key-1' },
+  }
   const signature = sign(
     null,
-    Buffer.from(JSON.stringify(sorted(manifest))),
+    Buffer.from(JSON.stringify(sorted(signedContent))),
     privateKey,
   ).toString('base64')
   return {
@@ -81,6 +85,20 @@ test('verifies signed package manifest and every listed file', async (t) => {
   })
   assert.equal(verified.manifest.version, '1.0.0')
   assert.equal(verified.files.length, 1)
+})
+
+test('rejects signature metadata tampering', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-key-id-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const directory = await fixturePackage(root, { privateKey })
+  const manifestPath = path.join(directory, 'manifest.json')
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  manifest.signature.keyId = 'untrusted-key-id'
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2))
+  await assert.rejects(
+    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge' }),
+    /manifest signature verification failed/,
+  )
 })
 
 test('rejects payload tampering even when the manifest signature remains valid', async (t) => {
