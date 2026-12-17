@@ -16,7 +16,7 @@ const zh = {
   knowledgeState: 'Knowledge 状态',
   notInstalled: '未安装',
   invalid: '状态异常',
-  active: '已激活',
+  active: '目录已激活（完整性未复核）',
   source: '发布来源',
   sourceUnavailable: '尚未配置',
   check: '检查更新',
@@ -37,7 +37,7 @@ const en = {
   knowledgeState: 'Knowledge state',
   notInstalled: 'Not installed',
   invalid: 'Invalid',
-  active: 'Active',
+  active: 'Directory active (integrity not re-verified)',
   source: 'Release source',
   sourceUnavailable: 'Not configured',
   check: 'Check updates',
@@ -96,7 +96,7 @@ function SettingsPage({ api, t, view }) {
     }
   }
 
-  const stateLabel = state => state === 'ACTIVE' ? t('active')
+  const stateLabel = state => state === 'ACTIVE_UNVERIFIED' ? t('active')
     : state === 'INVALID' ? t('invalid') : t('notInstalled')
 
   return createElement('section', { style: { display: 'grid', gap: '12px', padding: '4px 0' } },
