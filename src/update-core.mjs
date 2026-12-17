@@ -36,8 +36,12 @@ function sortJson(value) {
 }
 
 function canonicalManifest(manifest) {
-  const { signature: _signature, ...unsigned } = manifest
-  return Buffer.from(JSON.stringify(sortJson(unsigned)), 'utf8')
+  const { signature, ...unsigned } = manifest
+  const signed = {
+    ...unsigned,
+    signature: { algorithm: signature.algorithm, keyId: signature.keyId },
+  }
+  return Buffer.from(JSON.stringify(sortJson(signed)), 'utf8')
 }
 
 function validateRelativePath(relativePath) {
