@@ -120,6 +120,12 @@ test('installs Knowledge as an immutable release and atomically activates its po
   const active = await readActiveKnowledge({ dataDirectory, publicKey })
   assert.equal(active.manifest.version, '1.0.0')
   assert.equal(await readFile(path.join(installed.releasePath, 'catalog/items.jsonl'), 'utf8'), '{"id":"flower-daisy"}\n')
+
+  const nextSource = await fixturePackage(root, { privateKey, version: '1.1.0', payload: '{"id":"flower-rose"}\n' })
+  await installKnowledgeRelease({ sourceDirectory: nextSource, dataDirectory, publicKey })
+  await activateKnowledgeRelease({ dataDirectory, version: '1.1.0', publicKey })
+  const nextActive = await readActiveKnowledge({ dataDirectory, publicKey })
+  assert.equal(nextActive.manifest.version, '1.1.0')
 })
 
 test('activates Skill only from a verified release and retains the previous directory', async (t) => {
