@@ -68,7 +68,7 @@ $DSH_HOME/data/petit-planner/
 
 `src/update-core.mjs` exports:
 
-- `verifyPackageDirectory(directory, { publicKey, expectedKeyId, expectedKind?, expectedPackageId? })`
+- `verifyPackageDirectory(directory, { publicKey, expectedKeyId, expectedKind, expectedPackageId?, compatibility })`
 - `installSkillRelease(options)`
 - `activateSkillRelease(options)`
 - `rollbackSkillDirectory(dataDirectory)`
