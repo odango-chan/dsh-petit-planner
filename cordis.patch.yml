@@ -1,4 +1,6 @@
 - insert:
+    - id: petit-planner-updater
+      name: 'dsh-petit-planner'
     - id: preset-petit-planner
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -26,7 +28,8 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:
               customSkillDirs:
-                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-petit-planner/package.json')), 'skills')
+                - !!js dshPath('data', 'petit-planner', 'skills', 'current')
+              bundledSkillDir: !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-petit-planner/package.json')), 'skills')
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: mcp-petitmaker
