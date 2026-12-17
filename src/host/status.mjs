@@ -70,6 +70,7 @@ export async function readUpdaterStatus({ dataRoot, pluginVersion }) {
     knowledgeState: knowledgePointer === undefined
       ? 'NOT_INSTALLED'
       : pointerVersion !== undefined && knowledgeManifestVersion === pointerVersion
+        && knowledgeManifest?.packageId === 'petit-planner-knowledge'
         ? 'ACTIVE_UNVERIFIED'
         : 'INVALID',
     releaseSourceConfigured: false,
