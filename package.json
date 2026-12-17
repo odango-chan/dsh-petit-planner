@@ -5,19 +5,40 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/index.mjs",
+    "./remote": "./src/remote.mjs",
     "./package.json": "./package.json",
-    "./cordis.patch.yml": "./cordis.patch.yml"
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./client": "./lib/client.js",
+    "./typert": "./src/typert.mjs"
   },
   "files": [
     "cordis.patch.yml",
     "skills",
     "README.md",
     "examples",
-    "src"
+    "src",
+    "src/remote.mjs",
+    "src/host",
+    "src/index.mjs",
+    "lib/client.js",
+    "src/client",
+    "src/typert.mjs"
   ],
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "external": [
+        "@deepseek-ai/dsh-api-gateway/client",
+        "react"
+      ],
+      "inject": [
+        "@deepseek-ai/dsh-api-gateway"
+      ],
+      "platform": "web",
+      "immediately": true
     }
   },
   "engines": {
@@ -25,8 +46,26 @@
     "dsh": ">=0.3.0-rc.2 <0.4.0"
   },
   "scripts": {
-    "test": "python3 tests/check_bundle.py && python3 tests/check-demo-v2.py && node --test tests/update-core.test.mjs",
+    "test": "python3 tests/check_bundle.py && python3 tests/check-demo-v2.py && node --test tests/update-core.test.mjs tests/host-status.test.mjs tests/typert-contract.test.mjs && npm run check:host && npm run check:client",
     "test:mcp": "node tests/probe-mcp.mjs",
-    "test:updater": "node --test tests/update-core.test.mjs"
+    "test:updater": "node --test tests/update-core.test.mjs",
+    "check:host": "node --check src/index.mjs && node --check src/remote.mjs && node --check src/host/updater.mjs && node --check src/host/status.mjs",
+    "build:client": "node scripts/build-client.mjs",
+    "check:client": "node --check src/client/index.mjs && node --check scripts/build-client.mjs"
+  },
+  "main": "./src/index.mjs",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-home-paths": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-api-gateway": "0.3.0-rc.3"
+  },
+  "dependencies": {
+    "zod": "4.6.6",
+    "semver": "^7.7.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.3"
   }
 }

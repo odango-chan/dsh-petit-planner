@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -25,24 +25,37 @@ function sorted(value) {
 }
 
 function makeManifest({ kind, packageId, version, payloadPath, payload, privateKey }) {
-  const manifest = {
-    kind,
-    packageId,
-    version,
-    ...(kind === 'skill' ? { skillFormatVersion: '1' } : { knowledgeSchemaVersion: '1', gameVersion: '1.x' }),
-    files: [{
-      path: payloadPath,
-      sha256: createHash('sha256').update(payload).digest('hex'),
-      size: Buffer.byteLength(payload),
-    }],
+  const files = [{
+    path: payloadPath,
+    sha256: createHash('sha256').update(payload).digest('hex'),
+    size: Buffer.byteLength(payload),
+  }]
+  const common = {
+    publishedAt: '2026-12-17T00:00:00.000Z',
+    minimumPluginApi: '1.0.0',
+    releaseNotes: 'Test release.',
+    files,
   }
-  const signedContent = {
-    ...manifest,
-    signature: { algorithm: 'Ed25519', keyId: 'test-key-1' },
-  }
+  const manifest = kind === 'skill'
+    ? {
+      skillId: packageId,
+      skillVersion: version,
+      skillFormatVersion: '1',
+      supportedKnowledgeSchema: '^1.0.0',
+      dshCompatibility: '>=0.3.0-rc.3 <0.4.0',
+      ...common,
+    }
+    : {
+      packageId,
+      knowledgeVersion: version,
+      knowledgeSchemaVersion: '1.0.0',
+      gameVersion: '1.x',
+      sourceRevision: 'test-revision',
+      ...common,
+    }
   const signature = sign(
     null,
-    Buffer.from(JSON.stringify(sorted(signedContent))),
+    Buffer.from(JSON.stringify(sorted(manifest))),
     privateKey,
   ).toString('base64')
   return {
@@ -66,13 +79,22 @@ async function fixturePackage(root, {
     await writeFile(path.join(directory, payloadPath), payload)
   }
   const manifest = makeManifest({ kind, packageId, version, payloadPath, payload, privateKey })
-  await writeFile(path.join(directory, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+  const manifestName = kind === 'skill' ? 'skill-manifest.json' : 'manifest.json'
+  await writeFile(path.join(directory, manifestName), `${JSON.stringify(manifest, null, 2)}\n`)
   return directory
 }
 
 const keys = generateKeyPairSync('ed25519')
 const publicKey = keys.publicKey
 const privateKey = keys.privateKey
+const expectedKeyId = 'test-key-1'
+const compatibility = {
+  pluginApiVersion: '1.0.0',
+  skillFormatVersion: '1',
+  knowledgeSchemaVersion: '1.0.0',
+  dshVersion: '0.3.0-rc.3',
+  gameVersion: '1.0.0',
+}
 
 test('verifies signed package manifest and every listed file', async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-verify-'))
@@ -82,8 +104,9 @@ test('verifies signed package manifest and every listed file', async (t) => {
     publicKey,
     expectedKind: 'knowledge',
     expectedPackageId: 'petit-planner-knowledge',
+    expectedKeyId, compatibility,
   })
-  assert.equal(verified.manifest.version, '1.0.0')
+  assert.equal(verified.manifest.knowledgeVersion, '1.0.0')
   assert.equal(verified.files.length, 1)
 })
 
@@ -96,8 +119,37 @@ test('rejects signature metadata tampering', async (t) => {
   manifest.signature.keyId = 'untrusted-key-id'
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2))
   await assert.rejects(
-    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge' }),
-    /manifest signature verification failed/,
+    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge', expectedKeyId, compatibility }),
+    /unexpected signing keyId/,
+  )
+})
+
+test('rejects Skill releases outside the installed DSH compatibility range', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-dsh-compat-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const directory = await fixturePackage(root, {
+    kind: 'skill', packageId: 'outdoor-planning', version: '2.0.0',
+    payloadPath: 'outdoor-planning/SKILL.md', payload: 'skill\n', privateKey,
+  })
+  await assert.rejects(
+    verifyPackageDirectory(directory, {
+      publicKey, expectedKind: 'skill', expectedPackageId: 'outdoor-planning',
+      expectedKeyId, compatibility: { ...compatibility, dshVersion: '0.2.0' },
+    }),
+    /incompatible with the installed DSH version/,
+  )
+})
+
+test('rejects Knowledge releases for a different configured game version', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-game-compat-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const directory = await fixturePackage(root, { privateKey })
+  await assert.rejects(
+    verifyPackageDirectory(directory, {
+      publicKey, expectedKind: 'knowledge', expectedPackageId: 'petit-planner-knowledge',
+      expectedKeyId, compatibility: { ...compatibility, gameVersion: '2.0.0' },
+    }),
+    /incompatible with the configured game version/,
   )
 })
 
@@ -107,7 +159,7 @@ test('rejects payload tampering even when the manifest signature remains valid',
   const directory = await fixturePackage(root, { privateKey })
   await writeFile(path.join(directory, 'catalog/items.jsonl'), '{"id":"tampered"}\n')
   await assert.rejects(
-    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge' }),
+    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge', expectedKeyId, compatibility }),
     /SHA-256 mismatch/,
   )
 })
@@ -120,7 +172,7 @@ test('rejects path traversal in a signed manifest', async (t) => {
     payloadPath: '../outside.json',
   })
   await assert.rejects(
-    verifyPackageDirectory(directory, { publicKey }),
+    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge', expectedKeyId, compatibility }),
     /unsafe manifest path/,
   )
 })
@@ -130,29 +182,37 @@ test('installs Knowledge as an immutable release and atomically activates its po
   t.after(() => rm(root, { recursive: true, force: true }))
   const sourceDirectory = await fixturePackage(root, { privateKey })
   const dataDirectory = path.join(root, 'dsh-data')
-  const installed = await installKnowledgeRelease({ sourceDirectory, dataDirectory, publicKey })
+  const installed = await installKnowledgeRelease({ sourceDirectory, dataDirectory, publicKey, expectedKeyId, compatibility })
   assert.equal(installed.version, '1.0.0')
 
-  const pointer = await activateKnowledgeRelease({ dataDirectory, version: '1.0.0', publicKey })
+  const pointer = await activateKnowledgeRelease({ dataDirectory, version: '1.0.0', publicKey, expectedKeyId, compatibility })
   assert.equal(pointer.version, '1.0.0')
-  const active = await readActiveKnowledge({ dataDirectory, publicKey })
-  assert.equal(active.manifest.version, '1.0.0')
+  const active = await readActiveKnowledge({ dataDirectory, publicKey, expectedKeyId, compatibility })
+  assert.equal(active.manifest.knowledgeVersion, '1.0.0')
   assert.equal(await readFile(path.join(installed.releasePath, 'catalog/items.jsonl'), 'utf8'), '{"id":"flower-daisy"}\n')
 
   const nextSource = await fixturePackage(root, { privateKey, version: '1.1.0', payload: '{"id":"flower-rose"}\n' })
-  await installKnowledgeRelease({ sourceDirectory: nextSource, dataDirectory, publicKey })
-  await activateKnowledgeRelease({ dataDirectory, version: '1.1.0', publicKey })
-  const nextActive = await readActiveKnowledge({ dataDirectory, publicKey })
-  assert.equal(nextActive.manifest.version, '1.1.0')
+  await installKnowledgeRelease({ sourceDirectory: nextSource, dataDirectory, publicKey, expectedKeyId, compatibility })
+  await activateKnowledgeRelease({ dataDirectory, version: '1.1.0', publicKey, expectedKeyId, compatibility })
+  const nextActive = await readActiveKnowledge({ dataDirectory, publicKey, expectedKeyId, compatibility })
+  assert.equal(nextActive.manifest.knowledgeVersion, '1.1.0')
 })
 
 test('activates Skill only from a verified release and retains the previous directory', async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-skill-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const dataDirectory = path.join(root, 'dsh-data')
-  const oldDirectory = path.join(dataDirectory, 'skills', 'current', 'outdoor-planning')
-  await mkdir(oldDirectory, { recursive: true })
-  await writeFile(path.join(oldDirectory, 'SKILL.md'), 'old skill\n')
+  const oldSource = await fixturePackage(root, {
+    kind: 'skill',
+    packageId: 'outdoor-planning',
+    version: '1.0.0',
+    payloadPath: 'outdoor-planning/SKILL.md',
+    payload: 'old skill\n',
+    privateKey,
+  })
+  const currentRoot = path.join(dataDirectory, 'skills', 'current')
+  await mkdir(path.dirname(currentRoot), { recursive: true })
+  await cp(oldSource, currentRoot, { recursive: true })
 
   const sourceDirectory = await fixturePackage(root, {
     kind: 'skill',
@@ -162,10 +222,11 @@ test('activates Skill only from a verified release and retains the previous dire
     payload: 'new skill\n',
     privateKey,
   })
-  const installed = await installSkillRelease({ sourceDirectory, dataDirectory, publicKey })
-  const activated = await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey })
+  const installed = await installSkillRelease({ sourceDirectory, dataDirectory, publicKey, expectedKeyId, compatibility })
+  const activated = await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey, expectedKeyId, compatibility })
 
   assert.equal(activated.version, '2.0.0')
+  assert.equal(JSON.parse(await readFile(path.join(dataDirectory, 'skills', 'current', 'skill-manifest.json'), 'utf8')).skillVersion, '2.0.0')
   assert.equal(await readFile(path.join(dataDirectory, 'skills', 'current', 'outdoor-planning', 'SKILL.md'), 'utf8'), 'new skill\n')
   assert.equal(await readFile(path.join(activated.backupPath, 'outdoor-planning', 'SKILL.md'), 'utf8'), 'old skill\n')
   assert.equal(await readFile(path.join(installed.releasePath, 'outdoor-planning', 'SKILL.md'), 'utf8'), 'new skill\n')
@@ -175,9 +236,17 @@ test('rolls back to the retained Skill directory and keeps the replaced version'
   const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-rollback-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const dataDirectory = path.join(root, 'dsh-data')
-  const oldDirectory = path.join(dataDirectory, 'skills', 'current', 'outdoor-planning')
-  await mkdir(oldDirectory, { recursive: true })
-  await writeFile(path.join(oldDirectory, 'SKILL.md'), 'old skill\n')
+  const oldSource = await fixturePackage(root, {
+    kind: 'skill',
+    packageId: 'outdoor-planning',
+    version: '1.0.0',
+    payloadPath: 'outdoor-planning/SKILL.md',
+    payload: 'old skill\n',
+    privateKey,
+  })
+  const currentRoot = path.join(dataDirectory, 'skills', 'current')
+  await mkdir(path.dirname(currentRoot), { recursive: true })
+  await cp(oldSource, currentRoot, { recursive: true })
 
   const sourceDirectory = await fixturePackage(root, {
     kind: 'skill',
@@ -187,10 +256,10 @@ test('rolls back to the retained Skill directory and keeps the replaced version'
     payload: 'new skill\n',
     privateKey,
   })
-  await installSkillRelease({ sourceDirectory, dataDirectory, publicKey })
-  await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey })
+  await installSkillRelease({ sourceDirectory, dataDirectory, publicKey, expectedKeyId, compatibility })
+  await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey, expectedKeyId, compatibility })
 
-  const rollback = await rollbackSkillDirectory(dataDirectory)
+  const rollback = await rollbackSkillDirectory({ dataDirectory, publicKey, expectedKeyId, compatibility })
   assert.equal(await readFile(path.join(dataDirectory, 'skills', 'current', 'outdoor-planning', 'SKILL.md'), 'utf8'), 'old skill\n')
   assert.equal(await readFile(path.join(rollback.retainedCurrent, 'outdoor-planning', 'SKILL.md'), 'utf8'), 'new skill\n')
 })
@@ -200,10 +269,42 @@ test('recovers the newest retained Skill directory if activation was interrupted
   t.after(() => rm(root, { recursive: true, force: true }))
   const dataDirectory = path.join(root, 'dsh-data')
   const backup = path.join(dataDirectory, 'skills', 'backups', '1000-last-known-good')
-  await mkdir(path.join(backup, 'outdoor-planning'), { recursive: true })
-  await writeFile(path.join(backup, 'outdoor-planning', 'SKILL.md'), 'restored skill\n')
+  const sourceDirectory = await fixturePackage(root, {
+    kind: 'skill',
+    packageId: 'outdoor-planning',
+    version: '1.0.0',
+    payloadPath: 'outdoor-planning/SKILL.md',
+    payload: 'restored skill\n',
+    privateKey,
+  })
+  await mkdir(path.dirname(backup), { recursive: true })
+  await cp(sourceDirectory, backup, { recursive: true })
 
-  const result = await recoverSkillDirectory(dataDirectory)
+  const result = await recoverSkillDirectory({ dataDirectory, publicKey, expectedKeyId, compatibility })
   assert.equal(result.recovered, true)
   assert.equal(await readFile(path.join(dataDirectory, 'skills', 'current', 'outdoor-planning', 'SKILL.md'), 'utf8'), 'restored skill\n')
 })
+
+test('refuses to recover a tampered retained Skill backup', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-recovery-tamper-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const dataDirectory = path.join(root, 'dsh-data')
+  const backup = path.join(dataDirectory, 'skills', 'backups', '1000-last-known-good')
+  const sourceDirectory = await fixturePackage(root, {
+    kind: 'skill',
+    packageId: 'outdoor-planning',
+    version: '1.0.0',
+    payloadPath: 'outdoor-planning/SKILL.md',
+    payload: 'known good skill\n',
+    privateKey,
+  })
+  await mkdir(path.dirname(backup), { recursive: true })
+  await cp(sourceDirectory, backup, { recursive: true })
+  await writeFile(path.join(backup, 'outdoor-planning', 'SKILL.md'), 'tampered skill\n')
+
+  await assert.rejects(
+    recoverSkillDirectory({ dataDirectory, publicKey, expectedKeyId, compatibility }),
+    /SHA-256 mismatch/,
+  )
+})
+

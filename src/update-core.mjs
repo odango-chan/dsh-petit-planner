@@ -14,8 +14,11 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import path from 'node:path'
+import semver from 'semver'
 
-const MANIFEST_NAME = 'manifest.json'
+const { gte, satisfies, valid } = semver
+
+const MANIFEST_NAMES = Object.freeze({ skill: 'skill-manifest.json', knowledge: 'manifest.json' })
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 const SHA256_PATTERN = /^[a-f0-9]{64}$/
 
@@ -36,12 +39,8 @@ function sortJson(value) {
 }
 
 function canonicalManifest(manifest) {
-  const { signature, ...unsigned } = manifest
-  const signed = {
-    ...unsigned,
-    signature: { algorithm: signature.algorithm, keyId: signature.keyId },
-  }
-  return Buffer.from(JSON.stringify(sortJson(signed)), 'utf8')
+  const { signature: _signature, ...unsigned } = manifest
+  return Buffer.from(JSON.stringify(sortJson(unsigned)), 'utf8')
 }
 
 function validateRelativePath(relativePath) {
@@ -53,7 +52,7 @@ function validateRelativePath(relativePath) {
   if (segments.some((part) => part === '' || part === '.' || part === '..' || part.includes(':'))) {
     fail(`unsafe manifest path: ${relativePath}`)
   }
-  if (relativePath === MANIFEST_NAME) fail('manifest.json must not list itself as a payload file')
+  if (Object.values(MANIFEST_NAMES).includes(relativePath)) fail('a package manifest must not list itself as a payload file')
   return segments
 }
 
@@ -70,48 +69,110 @@ async function regularFileUnder(root, relativePath) {
   return current
 }
 
-function validateManifest(manifest, { expectedKind, expectedPackageId } = {}) {
+function validateManifest(manifest, {
+  expectedKind,
+  expectedPackageId,
+  expectedKeyId,
+} = {}) {
   if (!isRecord(manifest)) fail('manifest root must be an object')
-  if (!['skill', 'knowledge'].includes(manifest.kind)) fail('manifest kind must be skill or knowledge')
-  if (expectedKind && manifest.kind !== expectedKind) fail(`expected ${expectedKind} package, received ${manifest.kind}`)
-  if (typeof manifest.packageId !== 'string' || manifest.packageId.length === 0) fail('packageId is required')
-  if (expectedPackageId && manifest.packageId !== expectedPackageId) fail(`unexpected packageId: ${manifest.packageId}`)
-  if (typeof manifest.version !== 'string' || !VERSION_PATTERN.test(manifest.version)) fail('version must be a semantic version')
+  if (!Object.hasOwn(MANIFEST_NAMES, expectedKind)) fail('expectedKind must be skill or knowledge')
+
+  const identity = expectedKind === 'skill' ? manifest.skillId : manifest.packageId
+  const version = expectedKind === 'skill' ? manifest.skillVersion : manifest.knowledgeVersion
+  if (typeof identity !== 'string' || identity.length === 0) {
+    fail(expectedKind === 'skill' ? 'skillId is required' : 'packageId is required')
+  }
+  if (expectedPackageId && identity !== expectedPackageId) fail('unexpected package identity: ' + identity)
+  if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) fail(expectedKind + ' version must be a semantic version')
+
+  if (expectedKind === 'skill') {
+    if (typeof manifest.skillFormatVersion !== 'string') fail('skillFormatVersion is required')
+    if (typeof manifest.minimumPluginApi !== 'string') fail('minimumPluginApi is required')
+    if (typeof manifest.supportedKnowledgeSchema !== 'string') fail('supportedKnowledgeSchema is required')
+    if (typeof manifest.dshCompatibility !== 'string') fail('dshCompatibility is required')
+  } else {
+    if (typeof manifest.knowledgeSchemaVersion !== 'string') fail('knowledgeSchemaVersion is required')
+    if (typeof manifest.gameVersion !== 'string') fail('gameVersion is required')
+    if (typeof manifest.sourceRevision !== 'string') fail('sourceRevision is required')
+    if (typeof manifest.minimumPluginApi !== 'string') fail('minimumPluginApi is required')
+  }
+
+  if (typeof manifest.publishedAt !== 'string' || Number.isNaN(Date.parse(manifest.publishedAt))) {
+    fail('publishedAt must be a valid date string')
+  }
+  if (typeof manifest.releaseNotes !== 'string') fail('releaseNotes is required')
   if (!Array.isArray(manifest.files) || manifest.files.length === 0) fail('manifest files must be a non-empty array')
   if (!isRecord(manifest.signature) || manifest.signature.algorithm !== 'Ed25519'
     || typeof manifest.signature.keyId !== 'string'
     || typeof manifest.signature.value !== 'string') fail('Ed25519 signature metadata is required')
-  if (manifest.kind === 'skill' && typeof manifest.skillFormatVersion !== 'string') fail('skillFormatVersion is required')
-  if (manifest.kind === 'knowledge' && typeof manifest.knowledgeSchemaVersion !== 'string') fail('knowledgeSchemaVersion is required')
-  if (manifest.kind === 'skill' && !manifest.files.some((entry) => entry?.path === `${manifest.packageId}/SKILL.md`)) {
-    fail(`Skill package must include ${manifest.packageId}/SKILL.md`)
+  if (typeof expectedKeyId !== 'string' || expectedKeyId.length === 0) fail('a trusted signing keyId is required')
+  if (manifest.signature.keyId !== expectedKeyId) fail('unexpected signing keyId')
+
+  if (expectedKind === 'skill'
+    && !manifest.files.some((entry) => entry?.path === manifest.skillId + '/SKILL.md')) {
+    fail('Skill package must include ' + manifest.skillId + '/SKILL.md')
   }
 
   const seen = new Set()
   for (const entry of manifest.files) {
     if (!isRecord(entry)) fail('each manifest file entry must be an object')
     validateRelativePath(entry.path)
-    if (seen.has(entry.path)) fail(`duplicate manifest path: ${entry.path}`)
+    if (seen.has(entry.path)) fail('duplicate manifest path: ' + entry.path)
     seen.add(entry.path)
-    if (typeof entry.sha256 !== 'string' || !SHA256_PATTERN.test(entry.sha256)) fail(`invalid SHA-256 for ${entry.path}`)
-    if (entry.size !== undefined && (!Number.isSafeInteger(entry.size) || entry.size < 0)) fail(`invalid file size for ${entry.path}`)
+    if (typeof entry.sha256 !== 'string' || !SHA256_PATTERN.test(entry.sha256)) fail('invalid SHA-256 for ' + entry.path)
+    if (entry.size !== undefined && (!Number.isSafeInteger(entry.size) || entry.size < 0)) fail('invalid file size for ' + entry.path)
   }
 }
 
-async function readManifest(directory) {
+function assertCompatibility(manifest, expectedKind, compatibility) {
+  if (!isRecord(compatibility)) fail('a compatibility context is required before package activation')
+  const { pluginApiVersion } = compatibility
+  if (!valid(pluginApiVersion) || !valid(manifest.minimumPluginApi)) {
+    fail('valid pluginApiVersion and minimumPluginApi are required')
+  }
+  if (!gte(pluginApiVersion, manifest.minimumPluginApi)) fail('package requires a newer Plugin API')
+
+  if (expectedKind === 'skill') {
+    if (typeof compatibility.skillFormatVersion !== 'string'
+      || compatibility.skillFormatVersion !== manifest.skillFormatVersion) {
+      fail('Skill format is not supported by this Plugin')
+    }
+    if (!valid(compatibility.knowledgeSchemaVersion)
+      || !satisfies(compatibility.knowledgeSchemaVersion, manifest.supportedKnowledgeSchema, { includePrerelease: true })) {
+      fail('Skill does not support the active Knowledge schema')
+    }
+    if (!valid(compatibility.dshVersion)
+      || !satisfies(compatibility.dshVersion, manifest.dshCompatibility, { includePrerelease: true })) {
+      fail('Skill is incompatible with the installed DSH version')
+    }
+    return
+  }
+
+  if (compatibility.knowledgeSchemaVersion !== manifest.knowledgeSchemaVersion) {
+    fail('Knowledge schema is incompatible with this Plugin')
+  }
+  if (!valid(compatibility.gameVersion)
+    || !satisfies(compatibility.gameVersion, manifest.gameVersion, { includePrerelease: true })) {
+    fail('Knowledge package is incompatible with the configured game version')
+  }
+}
+
+async function readManifest(directory, expectedKind) {
+  if (!Object.hasOwn(MANIFEST_NAMES, expectedKind)) fail('expectedKind must be skill or knowledge')
   const root = path.resolve(directory)
   const rootStat = await lstat(root)
   if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) fail('package root must be a real directory')
-  const manifestPath = path.join(root, MANIFEST_NAME)
+  const manifestFileName = MANIFEST_NAMES[expectedKind]
+  const manifestPath = path.join(root, manifestFileName)
   const manifestStat = await lstat(manifestPath)
-  if (!manifestStat.isFile() || manifestStat.isSymbolicLink()) fail('manifest.json must be a regular file')
+  if (!manifestStat.isFile() || manifestStat.isSymbolicLink()) fail(manifestFileName + ' must be a regular file')
   let manifest
   try {
     manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
   } catch (error) {
-    fail(`cannot parse manifest.json: ${error instanceof Error ? error.message : String(error)}`)
+    fail('cannot parse ' + manifestFileName + ': ' + (error instanceof Error ? error.message : String(error)))
   }
-  return { root, manifest }
+  return { root, manifest, manifestFileName }
 }
 
 /**
@@ -122,10 +183,13 @@ export async function verifyPackageDirectory(directory, {
   publicKey,
   expectedKind,
   expectedPackageId,
+  expectedKeyId,
+  compatibility,
 } = {}) {
   if (!publicKey) fail('a trusted Ed25519 public key is required')
-  const { root, manifest } = await readManifest(directory)
-  validateManifest(manifest, { expectedKind, expectedPackageId })
+  const { root, manifest, manifestFileName } = await readManifest(directory, expectedKind)
+  validateManifest(manifest, { expectedKind, expectedPackageId, expectedKeyId })
+  assertCompatibility(manifest, expectedKind, compatibility)
 
   let signature
   try {
@@ -148,7 +212,10 @@ export async function verifyPackageDirectory(directory, {
   }
 
   return {
+    kind: expectedKind,
+    version: expectedKind === 'skill' ? manifest.skillVersion : manifest.knowledgeVersion,
     manifest,
+    manifestFileName,
     manifestSha256: createHash('sha256').update(canonicalManifest(manifest)).digest('hex'),
     files,
     sourceDirectory: root,
@@ -157,7 +224,7 @@ export async function verifyPackageDirectory(directory, {
 
 async function copyVerifiedPackage(verified, destination) {
   await mkdir(destination, { recursive: true })
-  await copyFile(path.join(verified.sourceDirectory, MANIFEST_NAME), path.join(destination, MANIFEST_NAME))
+  await copyFile(path.join(verified.sourceDirectory, verified.manifestFileName), path.join(destination, verified.manifestFileName))
   for (const file of verified.files) {
     const target = path.join(destination, ...validateRelativePath(file.path))
     await mkdir(path.dirname(target), { recursive: true })
@@ -168,14 +235,14 @@ async function copyVerifiedPackage(verified, destination) {
 async function installRelease(verified, releasesDirectory, stagingDirectory) {
   await mkdir(releasesDirectory, { recursive: true })
   await mkdir(stagingDirectory, { recursive: true })
-  const releasePath = path.join(releasesDirectory, verified.manifest.version)
+  const releasePath = path.join(releasesDirectory, verified.version)
   try {
     await lstat(releasePath)
-    fail(`release already exists: ${verified.manifest.version}`)
+    fail(`release already exists: ${verified.version}`)
   } catch (error) {
     if (error?.code !== 'ENOENT') throw error
   }
-  const stagePath = path.join(stagingDirectory, `${verified.manifest.kind}-${verified.manifest.version}-${randomUUID()}`)
+  const stagePath = path.join(stagingDirectory, `${verified.kind}-${verified.version}-${randomUUID()}`)
   try {
     await copyVerifiedPackage(verified, stagePath)
     await rename(stagePath, releasePath)
@@ -192,11 +259,15 @@ export async function installKnowledgeRelease({
   dataDirectory,
   publicKey,
   expectedPackageId = 'petit-planner-knowledge',
+  expectedKeyId,
+  compatibility,
 }) {
   const verified = await verifyPackageDirectory(sourceDirectory, {
     publicKey,
     expectedKind: 'knowledge',
     expectedPackageId,
+    expectedKeyId,
+    compatibility,
   })
   const root = path.resolve(dataDirectory)
   const releasePath = await installRelease(
@@ -204,7 +275,7 @@ export async function installKnowledgeRelease({
     path.join(root, 'knowledge', 'releases'),
     path.join(root, 'knowledge', 'staging'),
   )
-  return { version: verified.manifest.version, releasePath, manifestSha256: verified.manifestSha256 }
+  return { version: verified.version, releasePath, manifestSha256: verified.manifestSha256 }
 }
 
 /** Activate only a previously installed and re-verified Knowledge release. */
@@ -213,6 +284,8 @@ export async function activateKnowledgeRelease({
   version,
   publicKey,
   expectedPackageId = 'petit-planner-knowledge',
+  expectedKeyId,
+  compatibility,
 }) {
   if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) fail('invalid Knowledge version')
   const root = path.resolve(dataDirectory)
@@ -221,8 +294,10 @@ export async function activateKnowledgeRelease({
     publicKey,
     expectedKind: 'knowledge',
     expectedPackageId,
+    expectedKeyId,
+    compatibility,
   })
-  if (verified.manifest.version !== version) fail('Knowledge release directory and manifest version differ')
+  if (verified.version !== version) fail('Knowledge release directory and manifest version differ')
   const pointer = {
     version,
     manifestSha256: verified.manifestSha256,
@@ -246,6 +321,8 @@ export async function readActiveKnowledge({
   dataDirectory,
   publicKey,
   expectedPackageId = 'petit-planner-knowledge',
+  expectedKeyId,
+  compatibility,
 }) {
   const pointerPath = path.join(path.resolve(dataDirectory), 'knowledge', 'active.json')
   let pointer
@@ -261,9 +338,9 @@ export async function readActiveKnowledge({
   }
   const verified = await verifyPackageDirectory(
     path.join(path.dirname(pointerPath), 'releases', pointer.version),
-    { publicKey, expectedKind: 'knowledge', expectedPackageId },
+    { publicKey, expectedKind: 'knowledge', expectedPackageId, expectedKeyId, compatibility },
   )
-  if (verified.manifest.version !== pointer.version) fail('active Knowledge directory and manifest version differ')
+  if (verified.version !== pointer.version) fail('active Knowledge directory and manifest version differ')
   if (verified.manifestSha256 !== pointer.manifestSha256) fail('active Knowledge manifest no longer matches active.json')
   return { ...pointer, manifest: verified.manifest }
 }
@@ -274,11 +351,15 @@ export async function installSkillRelease({
   dataDirectory,
   publicKey,
   expectedPackageId = 'outdoor-planning',
+  expectedKeyId,
+  compatibility,
 }) {
   const verified = await verifyPackageDirectory(sourceDirectory, {
     publicKey,
     expectedKind: 'skill',
     expectedPackageId,
+    expectedKeyId,
+    compatibility,
   })
   const root = path.resolve(dataDirectory)
   const releasePath = await installRelease(
@@ -286,7 +367,7 @@ export async function installSkillRelease({
     path.join(root, 'skills', 'releases'),
     path.join(root, 'skills', 'staging'),
   )
-  return { version: verified.manifest.version, releasePath, manifestSha256: verified.manifestSha256 }
+  return { version: verified.version, releasePath, manifestSha256: verified.manifestSha256 }
 }
 
 /**
@@ -298,6 +379,8 @@ export async function activateSkillRelease({
   version,
   publicKey,
   expectedPackageId = 'outdoor-planning',
+  expectedKeyId,
+  compatibility,
 }) {
   if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) fail('invalid Skill version')
   const root = path.resolve(dataDirectory)
@@ -307,8 +390,10 @@ export async function activateSkillRelease({
     publicKey,
     expectedKind: 'skill',
     expectedPackageId,
+    expectedKeyId,
+    compatibility,
   })
-  if (verified.manifest.version !== version) fail('Skill release directory and manifest version differ')
+  if (verified.version !== version) fail('Skill release directory and manifest version differ')
   const currentPath = path.join(skillRoot, 'current')
   const stagePath = path.join(skillRoot, `.current-${randomUUID()}`)
   const backupPath = path.join(skillRoot, 'backups', `${Date.now()}-${randomUUID()}`)
@@ -346,7 +431,13 @@ export async function activateSkillRelease({
  * Roll back the active Skill directory to the newest retained backup.
  * The caller must obtain explicit user confirmation before invoking this function.
  */
-export async function rollbackSkillDirectory(dataDirectory) {
+export async function rollbackSkillDirectory({
+  dataDirectory,
+  publicKey,
+  expectedPackageId = 'outdoor-planning',
+  expectedKeyId,
+  compatibility,
+}) {
   const skillRoot = path.join(path.resolve(dataDirectory), 'skills')
   const currentPath = path.join(skillRoot, 'current')
   const backupRoot = path.join(skillRoot, 'backups')
@@ -363,7 +454,15 @@ export async function rollbackSkillDirectory(dataDirectory) {
   }
   if (backups.length === 0) fail('no retained Skill backup is available')
   const selectedBackup = path.join(backupRoot, backups[0])
-  const retainedCurrent = path.join(backupRoot, `${Date.now()}-rollback-${randomUUID()}`)
+  await verifyPackageDirectory(selectedBackup, {
+    publicKey,
+    expectedKind: 'skill',
+    expectedPackageId,
+    expectedKeyId,
+    compatibility,
+  })
+
+  const retainedCurrent = path.join(backupRoot, Date.now() + '-rollback-' + randomUUID())
   let hadCurrent = false
   try {
     await lstat(currentPath)
@@ -386,7 +485,13 @@ export async function rollbackSkillDirectory(dataDirectory) {
 }
 
 /** Restore the most recent retained Skill directory when current/ is absent. */
-export async function recoverSkillDirectory(dataDirectory) {
+export async function recoverSkillDirectory({
+  dataDirectory,
+  publicKey,
+  expectedPackageId = 'outdoor-planning',
+  expectedKeyId,
+  compatibility,
+}) {
   const skillRoot = path.join(path.resolve(dataDirectory), 'skills')
   const currentPath = path.join(skillRoot, 'current')
   try {
@@ -409,6 +514,13 @@ export async function recoverSkillDirectory(dataDirectory) {
   }
   if (backups.length === 0) return { recovered: false, currentPath }
   const backupPath = path.join(backupRoot, backups[0])
+  await verifyPackageDirectory(backupPath, {
+    publicKey,
+    expectedKind: 'skill',
+    expectedPackageId,
+    expectedKeyId,
+    compatibility,
+  })
   await rename(backupPath, currentPath)
   return { recovered: true, currentPath, backupPath }
 }
