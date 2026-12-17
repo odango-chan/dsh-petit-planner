@@ -28,8 +28,10 @@ test('reports both packages as not installed when no updater data exists', async
 test('reports selected Skill and Knowledge releases without claiming signature re-verification', async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'petit-status-active-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  await writeJson(path.join(root, 'skills/current/manifest.json'), {
-    kind: 'skill', packageId: 'outdoor-planning', version: '2.1.0',
+  await writeJson(path.join(root, 'skills/current/skill-manifest.json'), {
+    skillId: 'outdoor-planning', skillVersion: '2.1.0', skillFormatVersion: '1',
+    minimumPluginApi: '1', supportedKnowledgeSchema: '1', dshCompatibility: '>=0.3.0-rc.3 <0.4.0',
+    publishedAt: '2026-12-17T00:00:00.000Z', releaseNotes: 'test',
     files: [{ path: 'outdoor-planning/SKILL.md', sha256: 'a'.repeat(64) }],
   })
   await mkdir(path.join(root, 'skills/current/outdoor-planning'), { recursive: true })
@@ -38,7 +40,9 @@ test('reports selected Skill and Knowledge releases without claiming signature r
     version: '3.2.0', manifestSha256: 'a'.repeat(64),
   })
   await writeJson(path.join(root, 'knowledge/releases/3.2.0/manifest.json'), {
-    kind: 'knowledge', packageId: 'petit-planner-knowledge', version: '3.2.0',
+    packageId: 'petit-planner-knowledge', knowledgeVersion: '3.2.0', knowledgeSchemaVersion: '1',
+    gameVersion: '1.x', sourceRevision: 'test-revision', minimumPluginApi: '1',
+    publishedAt: '2026-12-17T00:00:00.000Z', releaseNotes: 'test',
   })
 
   const status = await readUpdaterStatus({ dataRoot: root, pluginVersion: '0.1.0' })
@@ -72,7 +76,7 @@ test('reports malformed active metadata as invalid rather than active', async (t
   const root = await mkdtemp(path.join(os.tmpdir(), 'petit-status-malformed-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   await mkdir(path.join(root, 'skills/current'), { recursive: true })
-  await writeFile(path.join(root, 'skills/current/manifest.json'), '{broken')
+  await writeFile(path.join(root, 'skills/current/skill-manifest.json'), '{broken')
   await mkdir(path.join(root, 'knowledge'), { recursive: true })
   await writeFile(path.join(root, 'knowledge/active.json'), '{broken')
 
