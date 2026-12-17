@@ -70,18 +70,19 @@ npm run test:mcp -- /path/to/package/petitmaker-mcp.mjs
 - Knowledge 通过 active.json 激活，Skill 保留上一版本目录以支持恢复；
 - 不联网、不内置发布地址或生产签名密钥，不自动安装。
 
-### P0-C.2 Host 接入（第一片）
+### P0-C.2 DSH Host / Client 接入（第一片）
 
-当前分支已增加 Host 侧最小集成：
+当前分支已增加 Host 与 Client 的基础状态闭环：
 
 - Bundle 新增 `petit-planner-updater` Host 插件入口；
 - 通过 DSH Typert Remote API 注册 `petitPlanner.getStatus` 与 `petitPlanner.checkUpdates`；
+- Client 通过 `ctx.remote.$mount(TYPERT_REMOTE)` 挂载同一份 Remote contract；
+- Plugins 页面新增 `plugins.row.config` 设置页，展示 Plugin / Skill / Knowledge 版本、独立激活状态及发布来源状态；
 - 仅允许 Owner 读取更新管理状态；
-- 状态读取 DSH 数据目录下的 Skill / Knowledge 激活信息；
 - 发布渠道尚未配置时明确返回 `SOURCE_UNAVAILABLE`，不发起网络请求；
 - Skill Filesystem 的 customSkillDirs 指向插件专属 DSH 数据目录（rank 300），插件包内 Skill 作为 bundledSkillDir（rank 600）；复用 DSH watcher，不自建 Registry 或 watcher。
 
-当前尚未完成 Client 设置页、用户确认交互、远端发布清单/下载、密钥治理和真实 DSH UI / watcher 热刷新验收。详见 [P0-C updater core 说明](docs/update-core.md)。
+Client 包构建已通过 Linux / Windows CI，但尚未在真实 DSH 0.3.0-rc.3 UI 中验收。用户确认交互、远端发布清单/下载、密钥治理、安装/回滚操作和真实 watcher 热刷新仍未完成。详见 [P0-C updater core 说明](docs/update-core.md)。
 
 ## 上游资料
 
