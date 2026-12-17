@@ -36,12 +36,8 @@ function sortJson(value) {
 }
 
 function canonicalManifest(manifest) {
-  const { signature, ...unsigned } = manifest
-  const signed = {
-    ...unsigned,
-    signature: { algorithm: signature.algorithm, keyId: signature.keyId },
-  }
-  return Buffer.from(JSON.stringify(sortJson(signed)), 'utf8')
+  const { signature: _signature, ...unsigned } = manifest
+  return Buffer.from(JSON.stringify(sortJson(unsigned)), 'utf8')
 }
 
 function validateRelativePath(relativePath) {
@@ -70,7 +66,7 @@ async function regularFileUnder(root, relativePath) {
   return current
 }
 
-function validateManifest(manifest, { expectedKind, expectedPackageId } = {}) {
+function validateManifest(manifest, { expectedKind, expectedPackageId, expectedKeyId } = {}) {
   if (!isRecord(manifest)) fail('manifest root must be an object')
   if (!['skill', 'knowledge'].includes(manifest.kind)) fail('manifest kind must be skill or knowledge')
   if (expectedKind && manifest.kind !== expectedKind) fail(`expected ${expectedKind} package, received ${manifest.kind}`)
@@ -81,6 +77,8 @@ function validateManifest(manifest, { expectedKind, expectedPackageId } = {}) {
   if (!isRecord(manifest.signature) || manifest.signature.algorithm !== 'Ed25519'
     || typeof manifest.signature.keyId !== 'string'
     || typeof manifest.signature.value !== 'string') fail('Ed25519 signature metadata is required')
+  if (typeof expectedKeyId !== 'string' || expectedKeyId.length === 0) fail('a trusted signing keyId is required')
+  if (manifest.signature.keyId !== expectedKeyId) fail('unexpected signing keyId')
   if (manifest.kind === 'skill' && typeof manifest.skillFormatVersion !== 'string') fail('skillFormatVersion is required')
   if (manifest.kind === 'knowledge' && typeof manifest.knowledgeSchemaVersion !== 'string') fail('knowledgeSchemaVersion is required')
   if (manifest.kind === 'skill' && !manifest.files.some((entry) => entry?.path === `${manifest.packageId}/SKILL.md`)) {
@@ -122,10 +120,11 @@ export async function verifyPackageDirectory(directory, {
   publicKey,
   expectedKind,
   expectedPackageId,
+  expectedKeyId,
 } = {}) {
   if (!publicKey) fail('a trusted Ed25519 public key is required')
   const { root, manifest } = await readManifest(directory)
-  validateManifest(manifest, { expectedKind, expectedPackageId })
+  validateManifest(manifest, { expectedKind, expectedPackageId, expectedKeyId })
 
   let signature
   try {
@@ -192,11 +191,13 @@ export async function installKnowledgeRelease({
   dataDirectory,
   publicKey,
   expectedPackageId = 'petit-planner-knowledge',
+  expectedKeyId,
 }) {
   const verified = await verifyPackageDirectory(sourceDirectory, {
     publicKey,
     expectedKind: 'knowledge',
     expectedPackageId,
+    expectedKeyId,
   })
   const root = path.resolve(dataDirectory)
   const releasePath = await installRelease(
@@ -213,6 +214,7 @@ export async function activateKnowledgeRelease({
   version,
   publicKey,
   expectedPackageId = 'petit-planner-knowledge',
+  expectedKeyId,
 }) {
   if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) fail('invalid Knowledge version')
   const root = path.resolve(dataDirectory)
@@ -221,6 +223,7 @@ export async function activateKnowledgeRelease({
     publicKey,
     expectedKind: 'knowledge',
     expectedPackageId,
+    expectedKeyId,
   })
   if (verified.manifest.version !== version) fail('Knowledge release directory and manifest version differ')
   const pointer = {
@@ -246,6 +249,7 @@ export async function readActiveKnowledge({
   dataDirectory,
   publicKey,
   expectedPackageId = 'petit-planner-knowledge',
+  expectedKeyId,
 }) {
   const pointerPath = path.join(path.resolve(dataDirectory), 'knowledge', 'active.json')
   let pointer
@@ -261,7 +265,7 @@ export async function readActiveKnowledge({
   }
   const verified = await verifyPackageDirectory(
     path.join(path.dirname(pointerPath), 'releases', pointer.version),
-    { publicKey, expectedKind: 'knowledge', expectedPackageId },
+    { publicKey, expectedKind: 'knowledge', expectedPackageId, expectedKeyId },
   )
   if (verified.manifest.version !== pointer.version) fail('active Knowledge directory and manifest version differ')
   if (verified.manifestSha256 !== pointer.manifestSha256) fail('active Knowledge manifest no longer matches active.json')
@@ -274,11 +278,13 @@ export async function installSkillRelease({
   dataDirectory,
   publicKey,
   expectedPackageId = 'outdoor-planning',
+  expectedKeyId,
 }) {
   const verified = await verifyPackageDirectory(sourceDirectory, {
     publicKey,
     expectedKind: 'skill',
     expectedPackageId,
+    expectedKeyId,
   })
   const root = path.resolve(dataDirectory)
   const releasePath = await installRelease(
@@ -298,6 +304,7 @@ export async function activateSkillRelease({
   version,
   publicKey,
   expectedPackageId = 'outdoor-planning',
+  expectedKeyId,
 }) {
   if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) fail('invalid Skill version')
   const root = path.resolve(dataDirectory)
@@ -307,6 +314,7 @@ export async function activateSkillRelease({
     publicKey,
     expectedKind: 'skill',
     expectedPackageId,
+    expectedKeyId,
   })
   if (verified.manifest.version !== version) fail('Skill release directory and manifest version differ')
   const currentPath = path.join(skillRoot, 'current')
