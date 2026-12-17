@@ -1,6 +1,6 @@
 # P0-C updater core: first implementation slice
 
-Status: implemented as an isolated local core; DSH Host/Client wiring and remote release transport are not yet implemented.
+Status: local update core and DSH Host/Client status-check sources are implemented; remote release transport and real DSH runtime acceptance remain pending.
 
 ## Scope
 
@@ -18,14 +18,18 @@ No network requests are made. No release source or signing key is embedded. Call
 
 ## Package manifest
 
-Skill package:
+Skill package (skill-manifest.json):
 
-```json
+\u0060\u0060\u0060json
 {
-  "kind": "skill",
-  "packageId": "outdoor-planning",
-  "version": "1.2.0",
+  "skillId": "outdoor-planning",
+  "skillVersion": "1.2.0",
   "skillFormatVersion": "1",
+  "minimumPluginApi": "1",
+  "supportedKnowledgeSchema": "1",
+  "dshCompatibility": ">=0.3.0-rc.3 <0.4.0",
+  "publishedAt": "2026-12-17T00:00:00.000Z",
+  "releaseNotes": "Example release.",
   "files": [
     {
       "path": "outdoor-planning/SKILL.md",
@@ -35,13 +39,15 @@ Skill package:
   ],
   "signature": {
     "algorithm": "Ed25519",
-    "keyId": "petit-planner-release-2026",
+    "keyId": "<trusted-key-id>",
     "value": "<base64 Ed25519 signature>"
   }
 }
-```
+\u0060\u0060\u0060
 
-Knowledge package uses `kind: "knowledge"`, `packageId: "petit-planner-knowledge"` and `knowledgeSchemaVersion`. It should also carry its game version, release notes, source revision and full payload file list. The manifest signature covers every manifest field except the entire `signature` object; `algorithm` must be `Ed25519`, and `keyId` must exactly match the caller's trusted key identity. The caller supplies both the trusted public key and expected key ID; each listed file is verified by SHA-256 and optional byte size.
+Knowledge package (manifest.json) uses packageId, knowledgeVersion, knowledgeSchemaVersion, gameVersion, publishedAt, sourceRevision, minimumPluginApi, releaseNotes, files and signature. It must not contain executable scripts.
+
+The manifest signature covers every field except the entire signature object. algorithm must be Ed25519, and keyId must exactly match the caller's trusted key identity. The caller supplies both the trusted public key and expected key ID; each listed file is verified by SHA-256 and optional byte size.
 
 ## Local data layout
 
@@ -131,7 +137,7 @@ This slice must not be described as a completed Host/Client loop or as an accept
 - The Client mounts the shared Typert contribution with `ctx.remote.$mount(TYPERT_REMOTE)` and calls only the two read-only Host methods.
 - Added a Plugins-page `plugins.row.config` slot registration keyed to `dsh-petit-planner#petit-planner-updater`.
 - The page shows independent Plugin / Skill / Knowledge versions and Skill / Knowledge activation states, release-source configuration, and an explicit Check Updates button.
-- Added a reproducible esbuild wrapper that emits `lib/client.js` in the DSH Client ModuleLoader factory format. DSH modules remain external through `dsh.client.external`; the Typert `remote-info` subpath is provided by the DSH module table.
+- Added a reproducible esbuild wrapper that emits `lib/client.js` in the DSH Client ModuleLoader factory format. DSH modules remain external through `dsh.client.external`; the pure Typert `remote-info` protocol layer is bundled inline.
 - The CI installs package dependencies, builds the Client module, then runs `npm pack --dry-run` on Ubuntu and Windows.
 
 This remains a status/check UI only. It does not yet expose install, activation, rollback or update-confirmation actions. A successful build does not prove that the module has been loaded by a real DSH UI.
