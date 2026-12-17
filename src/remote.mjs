@@ -1,7 +1,7 @@
 import { createTypertRemoteInfo } from '@deepseek-ai/dsh-typert-protocol/remote-info'
 import { z } from 'zod'
 
-export const updaterStatusSchema = z.object({
+export const updaterStatusSchema = z.strictObject({
   pluginVersion: z.string(),
   skillVersion: z.string().nullable(),
   knowledgeVersion: z.string().nullable(),
@@ -10,12 +10,12 @@ export const updaterStatusSchema = z.object({
   releaseSourceConfigured: z.boolean(),
 })
 
-export const updateCheckSchema = z.object({
-  skill: z.object({
+export const updateCheckSchema = z.strictObject({
+  skill: z.strictObject({
     state: z.enum(['SOURCE_UNAVAILABLE', 'NOT_CHECKED']),
     message: z.string(),
   }),
-  knowledge: z.object({
+  knowledge: z.strictObject({
     state: z.enum(['SOURCE_UNAVAILABLE', 'NOT_CHECKED']),
     message: z.string(),
   }),
