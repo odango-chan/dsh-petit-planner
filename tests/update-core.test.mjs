@@ -236,9 +236,17 @@ test('rolls back to the retained Skill directory and keeps the replaced version'
   const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-rollback-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const dataDirectory = path.join(root, 'dsh-data')
-  const oldDirectory = path.join(dataDirectory, 'skills', 'current', 'outdoor-planning')
-  await mkdir(oldDirectory, { recursive: true })
-  await writeFile(path.join(oldDirectory, 'SKILL.md'), 'old skill\n')
+  const oldSource = await fixturePackage(root, {
+    kind: 'skill',
+    packageId: 'outdoor-planning',
+    version: '1.0.0',
+    payloadPath: 'outdoor-planning/SKILL.md',
+    payload: 'old skill\n',
+    privateKey,
+  })
+  const currentRoot = path.join(dataDirectory, 'skills', 'current')
+  await mkdir(path.dirname(currentRoot), { recursive: true })
+  await cp(oldSource, currentRoot, { recursive: true })
 
   const sourceDirectory = await fixturePackage(root, {
     kind: 'skill',
