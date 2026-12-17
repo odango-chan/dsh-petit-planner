@@ -4,6 +4,7 @@ import { TYPERT_REMOTE } from '../remote.mjs'
 const NAME = 'petit-planner-updater'
 const NAMESPACE = 'petitPlannerSettings'
 const SLOT_KEY = 'dsh-petit-planner#petit-planner-updater'
+const PETITMAKER_URL = 'https://petitmaker.cc/'
 
 const zh = {
   summary: '查看 Petit Planner 的 Skill 与 Knowledge 版本及更新来源状态。',
@@ -121,11 +122,27 @@ function SettingsPage({ api, t, view }) {
     error ? createElement('p', { role: 'alert', style: { color: 'var(--dsh-danger, #b44)' } }, error) : null)
 }
 
+/** Minimal smoke-test action: open the official PetitMaker site in DSH's shipped Browser tab. */
+function PetitMakerBrowserAction({ available, open }) {
+  return createElement('button', {
+    type: 'button',
+    disabled: !available,
+    onClick: open,
+    title: available
+      ? '在 DSH 右侧内嵌浏览器中打开 PetitMaker'
+      : '当前 Web profile 未启用 DSH Sidebar Browser',
+    'aria-label': available ? '打开 PetitMaker 3D 规划器' : 'DSH 内嵌浏览器未启用',
+  }, available ? '打开 PetitMaker 3D' : '内嵌浏览器未启用')
+}
+
 /** Register the settings row and mount the Host Remote contribution for this Client fiber. */
 export async function apply(ctx) {
   await ctx.effect(async () => {
     const unmountRemote = await ctx.remote.$mount(TYPERT_REMOTE)
-    ctx.inject(['remote', 'remote.petitPlanner', 'slots', 'locale'], scope => {
+    ctx.inject([
+      'remote', 'remote.petitPlanner', 'slots', 'locale',
+      'sidebarRight', 'sidebarRightTabs',
+    ], scope => {
       const api = scope.remote.petitPlanner
       scope.effect(() => scope.locale.register(NAMESPACE, { zh, en }), 'petit-planner: settings locale')
       scope.effect(() => scope.slots.inject('plugins.row.config', () => scope.slots.register({
@@ -134,6 +151,17 @@ export async function apply(ctx) {
         locale: NAMESPACE,
         inject: () => ({ api }),
       }, SettingsPage)), 'petit-planner: Plugins settings row')
+      scope.effect(() => scope.slots.inject('conversation.session.header.actions', () => scope.slots.register({
+        name: 'conversation.session.header.actions',
+        id: 'petit-planner-open-petitmaker',
+        inject: sessionId => ({
+          available: scope.sidebarRightTabs.get('browser') !== undefined,
+          open: () => {
+            if (scope.sidebarRightTabs.get('browser') === undefined) return
+            scope.sidebarRight.openTabIn(sessionId, 'browser', { params: { url: PETITMAKER_URL } })
+          },
+        }),
+      }, PetitMakerBrowserAction)), 'petit-planner: open PetitMaker in DSH Browser')
     })
     return async () => { await unmountRemote() }
   }, 'petit-planner: Client settings')

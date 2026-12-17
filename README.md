@@ -84,11 +84,28 @@ npm run test:mcp -- /path/to/package/petitmaker-mcp.mjs
 
 Client 包构建已通过 Linux / Windows CI，但尚未在真实 DSH 0.3.0-rc.3 UI 中验收。用户确认交互、远端发布清单/下载、密钥治理、安装/回滚操作和真实 watcher 热刷新仍未完成。详见 [P0-C updater core 说明](docs/update-core.md)。
 
+## P0-D：PetitMaker 内嵌浏览器验证（Spike）
+
+本分支新增一个最小入口：在 DSH 会话标题操作区点击「打开 PetitMaker 3D」，调用 DSH 官方 Sidebar Browser 的 `ctx.sidebarRight.openTabIn(sessionId, 'browser', { params: { url } })`，打开官方 `https://petitmaker.cc/` 页面。没有自行实现 iframe、WebView 或 3D 渲染器。
+
+**DSH Browser 启用条件：**
+
+- DSH Desktop：官方 Browser 默认启用。
+- DSH Web profile：官方 Browser 默认禁用，需要在该 profile 的 patch 中启用随附条目：
+
+  ```yaml
+  - id: ui-sidebar-browser
+    disabled: false
+  ```
+
+  这是 DSH profile 设置，不是 Petit Planner 自己的浏览器实现。本 Spike 不擅自修改用户 profile。
+
+**本轮只验证入口与页面承载，不宣称 3D 通过。** 仍需在目标 DSH 实例中确认：浏览器 tab 是否成功打开、PetitMaker 是否允许 iframe 嵌入、WebGL 是否可用、浏览器存储是否能保存/恢复地图，以及 PetitMaker MCP 是否操作到同一个浏览器中的当前地图。如果站点响应头禁止 iframe，官方 Sidebar Browser 不能从客户端绕过；应回退到系统浏览器或向 PetitMaker 维护者询问正式嵌入支持，不做剥离安全响应头的代理。
+
 ## 上游资料
 
 - [DSH Bundle](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/bundle)
 - [DSH Agent Preset](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/preset/agent-preset)
 - [DSH MCP Client](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-client)
+- [DSH Sidebar Browser](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/client/ui-sidebar-browser)
 - [PetitMaker](https://github.com/Stry233/PetitMaker) — reviewed upstream commit b334d02681a93476af30f55582883b2c6470b141
-
-
