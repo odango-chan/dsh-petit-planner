@@ -6,7 +6,7 @@ Status: implemented as an isolated local core; DSH Host/Client wiring and remote
 
 This slice provides the security-sensitive local primitives for separately versioned Skill and Knowledge packages:
 
-- Ed25519 manifest verification over canonical JSON (the `signature` field is omitted; object keys are recursively sorted).
+- Ed25519 manifest verification over canonical JSON (the signature value is omitted, while `algorithm` and `keyId` remain signed; object keys are recursively sorted).
 - SHA-256 and optional byte-size verification for every manifest-listed file.
 - Path traversal, absolute path, drive-prefix, backslash, NUL, duplicate-path and symbolic-link rejection.
 - Immutable versioned release directories.
@@ -41,7 +41,7 @@ Skill package:
 }
 ```
 
-Knowledge package uses `kind: "knowledge"`, `packageId: "petit-planner-knowledge"` and `knowledgeSchemaVersion`. It should also carry its game version, release notes, source revision and full payload file list. The manifest signature covers every field except `signature`; each listed file is verified by SHA-256 and optional byte size.
+Knowledge package uses `kind: "knowledge"`, `packageId: "petit-planner-knowledge"` and `knowledgeSchemaVersion`. It should also carry its game version, release notes, source revision and full payload file list. The manifest signature covers every manifest field and the signature metadata (`algorithm`, `keyId`), excluding only the signature value itself; each listed file is verified by SHA-256 and optional byte size.
 
 ## Local data layout
 
