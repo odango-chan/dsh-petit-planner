@@ -43,6 +43,7 @@ test('reports selected Skill and Knowledge releases without claiming signature r
     packageId: 'petit-planner-knowledge', knowledgeVersion: '3.2.0', knowledgeSchemaVersion: '1',
     gameVersion: '1.x', sourceRevision: 'test-revision', minimumPluginApi: '1',
     publishedAt: '2026-12-17T00:00:00.000Z', releaseNotes: 'test',
+    files: [{ path: 'catalog/items.jsonl', sha256: 'a'.repeat(64), size: 1 }],
   })
 
   const status = await readUpdaterStatus({ dataRoot: root, pluginVersion: '0.1.0' })
