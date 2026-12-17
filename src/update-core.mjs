@@ -79,6 +79,9 @@ function validateManifest(manifest, { expectedKind, expectedPackageId } = {}) {
     || typeof manifest.signature.value !== 'string') fail('Ed25519 signature metadata is required')
   if (manifest.kind === 'skill' && typeof manifest.skillFormatVersion !== 'string') fail('skillFormatVersion is required')
   if (manifest.kind === 'knowledge' && typeof manifest.knowledgeSchemaVersion !== 'string') fail('knowledgeSchemaVersion is required')
+  if (manifest.kind === 'skill' && !manifest.files.some((entry) => entry?.path === `${manifest.packageId}/SKILL.md`)) {
+    fail(`Skill package must include ${manifest.packageId}/SKILL.md`)
+  }
 
   const seen = new Set()
   for (const entry of manifest.files) {
@@ -246,6 +249,10 @@ export async function readActiveKnowledge({
   } catch (error) {
     if (error?.code === 'ENOENT') return undefined
     fail(`cannot read active Knowledge pointer: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  if (!isRecord(pointer) || typeof pointer.version !== 'string' || !VERSION_PATTERN.test(pointer.version)
+    || typeof pointer.manifestSha256 !== 'string' || !SHA256_PATTERN.test(pointer.manifestSha256)) {
+    fail('active Knowledge pointer is malformed')
   }
   const verified = await verifyPackageDirectory(
     path.join(path.dirname(pointerPath), 'releases', pointer.version),
