@@ -3,7 +3,7 @@ import { TYPERT_REMOTE } from '../remote.mjs'
 
 const NAME = 'petit-planner-updater'
 const NAMESPACE = 'petitPlannerSettings'
-const SLOT_KEY = 'dsh-petit-planner-profile#petit-planner-updater'
+const SLOT_KEY = 'dsh-petit-planner#petit-planner-updater'
 
 const zh = {
   summary: '查看 Petit Planner 的 Skill 与 Knowledge 版本及更新来源状态。',
