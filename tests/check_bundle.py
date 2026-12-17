@@ -27,6 +27,7 @@ assert skill_config["customSkillDirs"] == ["dshPath('data', 'petit-planner', 'sk
 assert "dsh-petit-planner/package.json" in skill_config["bundledSkillDir"]
 assert manifest["main"] == "./src/index.mjs"
 assert manifest["exports"]["./remote"] == "./src/remote.mjs"
+assert manifest["exports"]["./typert"] == "./src/typert.mjs"
 assert manifest["exports"]["./client"] == "./lib/client.js"
 assert manifest["dsh"]["client"]["platform"] == "web"
 assert manifest["dsh"]["client"]["immediately"] is True
@@ -39,8 +40,11 @@ host_entry = (root / "src/index.mjs").read_text()
 remote_contract = (root / "src/remote.mjs").read_text()
 client_entry = (root / "src/client/index.mjs").read_text()
 assert "petit-planner-updater" in host_entry and "applyUpdater(ctx)" in host_entry
+assert "TYPERT_REMOTE.descriptors" in (root / "src/typert.mjs").read_text()
+assert "ctx.typert.remotes.register" not in host_entry
 assert "'petitPlanner/getStatus'" in remote_contract and "'petitPlanner/checkUpdates'" in remote_contract
 assert "ctx.remote.$mount(TYPERT_REMOTE)" in client_entry
+assert "dsh-petit-planner/remote" in client_entry
 assert "plugins.row.config" in client_entry
 assert "dsh-petit-planner#petit-planner-updater" in client_entry
 skill = (root / "skills/outdoor-planning/SKILL.md").read_text()
