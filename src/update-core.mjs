@@ -322,7 +322,7 @@ export async function installSkillRelease({
     path.join(root, 'skills', 'releases'),
     path.join(root, 'skills', 'staging'),
   )
-  return { version: verified.manifest.version, releasePath, manifestSha256: verified.manifestSha256 }
+  return { version: verified.version, releasePath, manifestSha256: verified.manifestSha256 }
 }
 
 /**
