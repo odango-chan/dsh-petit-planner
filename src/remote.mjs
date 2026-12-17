@@ -5,8 +5,8 @@ export const updaterStatusSchema = z.object({
   pluginVersion: z.string(),
   skillVersion: z.string().nullable(),
   knowledgeVersion: z.string().nullable(),
-  skillState: z.enum(['ACTIVE', 'NOT_INSTALLED', 'INVALID']),
-  knowledgeState: z.enum(['ACTIVE', 'NOT_INSTALLED', 'INVALID']),
+  skillState: z.enum(['ACTIVE_UNVERIFIED', 'NOT_INSTALLED', 'INVALID']),
+  knowledgeState: z.enum(['ACTIVE_UNVERIFIED', 'NOT_INSTALLED', 'INVALID']),
   releaseSourceConfigured: z.boolean(),
 })
 
