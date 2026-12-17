@@ -4,7 +4,7 @@
 
 ## Demo 安装
 
-验证基线：DSH 0.3.0-rc.3（目标版本）、PetitMaker MCP 2.5.882（已验证协议）、Node 24.24.0。使用 DSH 的现有 Web profile 和模型；不需要另外填写模型 API Key。须在浏览器和 DSH 同一电脑运行，建议 Chrome/Edge；需要 npm 可访问。以下 DSH 安装步骤待真实环境验收。
+验证基线：DSH 0.3.0-rc.3（已验证本地 Bundle 安装与配置合成）、PetitMaker MCP 2.5.882（已验证协议）、Node 24.24.0。使用 DSH 的现有 Web profile 和模型；不需要另外填写模型 API Key。须在浏览器和 DSH 同一电脑运行，建议 Chrome/Edge；需要 npm 可访问。本地隔离 Web profile 已验证 Bundle 安装和配置合成；实际 UI 会话与配对待验收。
 
 1. 克隆本仓库，检出 Demo 分支；执行 `npm pack`，生成 `dsh-petit-planner-0.1.0.tgz`。
 2. 将这个本地 tarball 作为 DSH Bundle 安装到 Web profile（将绝对路径替换为实际路径）：
@@ -45,7 +45,7 @@ npm pack petitmaker-mcp@2.5.882
 npm run test:mcp -- /path/to/package/petitmaker-mcp.mjs
 ```
 
-静态检查 + 实际 MCP 握手、工具与资源发现、未连接读取拒绝及配对链接生成已通过。真实 DSH 模式注册、配对后的地图读写、Windows 以及 3D 截图均需要实际联调，不将其标记成通过。
+静态检查 + 实际 MCP 握手、工具与资源发现、未连接读取拒绝及配对链接生成已通过。使用真实 DSH 0.3.0-rc.3 在隔离 Web profile 通过本地 tarball 安装，并通过 --dump-config 确认 Bundle 和 preset-petit-planner 已进入合成树，未改变默认模式；UI 可选模式、Agent 实例化、配对后的地图读写、Windows 以及 3D 截图均未验收，不将其标记成通过。
 
 卸载使用 DSH Plugins 页面移除 Bundle（如需重启，按提示执行）。该 Bundle 不改变默认 Preset。
 
