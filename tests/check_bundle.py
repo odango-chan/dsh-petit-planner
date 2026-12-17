@@ -38,10 +38,13 @@ assert manifest["devDependencies"]["@deepseek-ai/dsh-typert-protocol"] == "0.3.0
 assert "@deepseek-ai/dsh-typert-protocol/remote-info" not in manifest["dsh"]["client"]["external"]
 host_entry = (root / "src/index.mjs").read_text()
 remote_contract = (root / "src/remote.mjs").read_text()
+host_service = (root / "src/host/updater.mjs").read_text()
+typert_host = (root / "src/typert.mjs").read_text()
 client_entry = (root / "src/client/index.mjs").read_text()
 assert "petit-planner-updater" in host_entry and "applyUpdater(ctx)" in host_entry
-assert "TYPERT_REMOTE.descriptors" in (root / "src/typert.mjs").read_text()
-assert "ctx.typert.remotes.register" not in host_entry
+assert "TYPERT_REMOTE.descriptors" in typert_host
+assert "TypertRemoteService" in host_service and "readUpdaterStatus" in host_service
+assert "ctx.typert.remotes.register" not in host_service
 assert "'petitPlanner/getStatus'" in remote_contract and "'petitPlanner/checkUpdates'" in remote_contract
 assert "ctx.remote.$mount(TYPERT_REMOTE)" in client_entry
 assert "dsh-petit-planner/remote" in client_entry
