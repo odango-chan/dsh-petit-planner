@@ -20,7 +20,7 @@ function versionOf(manifest, field) {
 }
 
 async function hasSkillEntrypoint(dataRoot, manifest) {
-  if (manifest?.packageId !== 'outdoor-planning'
+  if (manifest?.skillId !== 'outdoor-planning'
     || !Array.isArray(manifest.files)
     || !manifest.files.some(file => file?.path === 'outdoor-planning/SKILL.md')) return false
   try {
@@ -39,7 +39,7 @@ async function hasSkillEntrypoint(dataRoot, manifest) {
  */
 export async function readUpdaterStatus({ dataRoot, pluginVersion }) {
   const [skillManifest, knowledgePointer] = await Promise.all([
-    readJson(path.join(dataRoot, 'skills', 'current', 'manifest.json')),
+    readJson(path.join(dataRoot, 'skills', 'current', 'skill-manifest.json')),
     readJson(path.join(dataRoot, 'knowledge', 'active.json')),
   ])
 
