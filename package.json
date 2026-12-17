@@ -12,7 +12,8 @@
     "cordis.patch.yml",
     "skills",
     "README.md",
-    "examples"
+    "examples",
+    "src"
   ],
   "dsh": {
     "bundle": {
@@ -24,7 +25,8 @@
     "dsh": ">=0.3.0-rc.2 <0.4.0"
   },
   "scripts": {
-    "test": "python3 tests/check_bundle.py && python3 tests/check-demo-v2.py",
-    "test:mcp": "node tests/probe-mcp.mjs"
+    "test": "python3 tests/check_bundle.py && python3 tests/check-demo-v2.py && node --test tests/update-core.test.mjs",
+    "test:mcp": "node tests/probe-mcp.mjs",
+    "test:updater": "node --test tests/update-core.test.mjs"
   }
 }

@@ -60,6 +60,24 @@ npm run test:mcp -- /path/to/package/petitmaker-mcp.mjs
 
 卸载使用 DSH Plugins 页面移除 Bundle（如需重启，按提示执行）。该 Bundle 不改变默认 Preset。
 
+## P0-C：独立更新核心（第一步）
+
+当前分支新增了本地 Skill / Knowledge 包校验与激活核心：
+
+- Ed25519 签名 + 文件 SHA-256 校验；
+- 拒绝路径穿越、符号链接和重复文件路径；
+- Skill 与 Knowledge 使用独立版本目录；
+- Knowledge 通过 active.json 激活，Skill 保留上一版本目录以支持恢复；
+- 更新核心不联网、不内置发布地址或签名密钥，不自动安装。
+
+本阶段尚未接入 DSH Host / Client、设置页或发布清单下载；真实 DSH UI、Windows 文件替换和 watcher 热刷新仍待验收。详见 [P0-C updater core 说明](docs/update-core.md)。
+
+运行更新核心测试：
+
+```sh
+npm run test:updater
+```
+
 ## 上游资料
 
 - [DSH Bundle](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/bundle)
