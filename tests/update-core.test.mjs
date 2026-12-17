@@ -36,13 +36,9 @@ function makeManifest({ kind, packageId, version, payloadPath, payload, privateK
       size: Buffer.byteLength(payload),
     }],
   }
-  const signedContent = {
-    ...manifest,
-    signature: { algorithm: 'Ed25519', keyId: 'test-key-1' },
-  }
   const signature = sign(
     null,
-    Buffer.from(JSON.stringify(sorted(signedContent))),
+    Buffer.from(JSON.stringify(sorted(manifest))),
     privateKey,
   ).toString('base64')
   return {
@@ -73,6 +69,7 @@ async function fixturePackage(root, {
 const keys = generateKeyPairSync('ed25519')
 const publicKey = keys.publicKey
 const privateKey = keys.privateKey
+const expectedKeyId = 'test-key-1'
 
 test('verifies signed package manifest and every listed file', async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-verify-'))
@@ -82,6 +79,7 @@ test('verifies signed package manifest and every listed file', async (t) => {
     publicKey,
     expectedKind: 'knowledge',
     expectedPackageId: 'petit-planner-knowledge',
+    expectedKeyId,
   })
   assert.equal(verified.manifest.version, '1.0.0')
   assert.equal(verified.files.length, 1)
@@ -96,8 +94,8 @@ test('rejects signature metadata tampering', async (t) => {
   manifest.signature.keyId = 'untrusted-key-id'
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2))
   await assert.rejects(
-    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge' }),
-    /manifest signature verification failed/,
+    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge', expectedKeyId }),
+    /unexpected signing keyId/,
   )
 })
 
@@ -120,7 +118,7 @@ test('rejects path traversal in a signed manifest', async (t) => {
     payloadPath: '../outside.json',
   })
   await assert.rejects(
-    verifyPackageDirectory(directory, { publicKey }),
+    verifyPackageDirectory(directory, { publicKey, expectedKeyId }),
     /unsafe manifest path/,
   )
 })
@@ -130,18 +128,18 @@ test('installs Knowledge as an immutable release and atomically activates its po
   t.after(() => rm(root, { recursive: true, force: true }))
   const sourceDirectory = await fixturePackage(root, { privateKey })
   const dataDirectory = path.join(root, 'dsh-data')
-  const installed = await installKnowledgeRelease({ sourceDirectory, dataDirectory, publicKey })
+  const installed = await installKnowledgeRelease({ sourceDirectory, dataDirectory, publicKey, expectedKeyId })
   assert.equal(installed.version, '1.0.0')
 
-  const pointer = await activateKnowledgeRelease({ dataDirectory, version: '1.0.0', publicKey })
+  const pointer = await activateKnowledgeRelease({ dataDirectory, version: '1.0.0', publicKey, expectedKeyId })
   assert.equal(pointer.version, '1.0.0')
-  const active = await readActiveKnowledge({ dataDirectory, publicKey })
+  const active = await readActiveKnowledge({ dataDirectory, publicKey, expectedKeyId })
   assert.equal(active.manifest.version, '1.0.0')
   assert.equal(await readFile(path.join(installed.releasePath, 'catalog/items.jsonl'), 'utf8'), '{"id":"flower-daisy"}\n')
 
   const nextSource = await fixturePackage(root, { privateKey, version: '1.1.0', payload: '{"id":"flower-rose"}\n' })
   await installKnowledgeRelease({ sourceDirectory: nextSource, dataDirectory, publicKey })
-  await activateKnowledgeRelease({ dataDirectory, version: '1.1.0', publicKey })
+  await activateKnowledgeRelease({ dataDirectory, version: '1.1.0', publicKey, expectedKeyId })
   const nextActive = await readActiveKnowledge({ dataDirectory, publicKey })
   assert.equal(nextActive.manifest.version, '1.1.0')
 })
@@ -162,8 +160,8 @@ test('activates Skill only from a verified release and retains the previous dire
     payload: 'new skill\n',
     privateKey,
   })
-  const installed = await installSkillRelease({ sourceDirectory, dataDirectory, publicKey })
-  const activated = await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey })
+  const installed = await installSkillRelease({ sourceDirectory, dataDirectory, publicKey, expectedKeyId })
+  const activated = await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey, expectedKeyId })
 
   assert.equal(activated.version, '2.0.0')
   assert.equal(await readFile(path.join(dataDirectory, 'skills', 'current', 'outdoor-planning', 'SKILL.md'), 'utf8'), 'new skill\n')
