@@ -20,7 +20,7 @@ No network requests are made. No release source or signing key is embedded. Call
 
 Skill package (skill-manifest.json):
 
-\u0060\u0060\u0060json
+```json
 {
   "skillId": "outdoor-planning",
   "skillVersion": "1.2.0",
@@ -43,7 +43,7 @@ Skill package (skill-manifest.json):
     "value": "<base64 Ed25519 signature>"
   }
 }
-\u0060\u0060\u0060
+```
 
 Knowledge package (manifest.json) uses packageId, knowledgeVersion, knowledgeSchemaVersion, gameVersion, publishedAt, sourceRevision, minimumPluginApi, releaseNotes, files and signature. It must not contain executable scripts.
 
