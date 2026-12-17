@@ -65,6 +65,7 @@ $DSH_HOME/data/petit-planner/
 - `verifyPackageDirectory(directory, options)`
 - `installSkillRelease(options)`
 - `activateSkillRelease(options)`
+- `rollbackSkillDirectory(dataDirectory)`
 - `recoverSkillDirectory(dataDirectory)`
 - `installKnowledgeRelease(options)`
 - `activateKnowledgeRelease(options)`
@@ -77,7 +78,7 @@ Skill activation is a mutating operation. The caller must obtain explicit user c
 1. No release manifest discovery, HTTP download, key rotation or trust-root provisioning.
 2. No Host service, DSH Remote API, Client settings page or UI confirmation flow yet.
 3. No cleanup/retention policy for old releases; automatic deletion is intentionally absent.
-4. Skill directory replacement is a two-rename transaction. If interrupted with `current/` absent, call `recoverSkillDirectory` before registering the Skill root. The previous directory is retained; no automatic pruning occurs.
+4. Skill directory replacement is a two-rename transaction. If interrupted with `current/` absent, call `recoverSkillDirectory` before registering the Skill root. `rollbackSkillDirectory` swaps the newest retained backup into `current/` and keeps the replaced version as another backup. The previous directories are retained; no automatic pruning occurs.
 5. Runtime behavior of DSH's watcher against this directory replacement still requires an end-to-end test on DSH 0.3.0-rc.3, including Windows.
 6. Release hosting and signing-key custody remain undecided. Do not treat a test key or local package as a production trust root.
 
