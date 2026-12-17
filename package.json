@@ -68,7 +68,8 @@
     "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-rc.3"
   },
   "dependencies": {
-    "zod": "4.6.6"
+    "zod": "4.6.6",
+    "semver": "^7.7.3"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",
