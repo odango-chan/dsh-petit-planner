@@ -11,6 +11,12 @@ dsh plugin --profile desktop add "github:odango-chan/dsh-petit-planner#demo/git-
 
 本分支包含从同一源码预构建的 Client，DSH 直接获取 Git 包，无需手动 clone、编译、下载 tarball 或授权 prepare 脚本。Bundle 已启用 Web Sidebar Browser；重启 DSH 后新建星布谷地会话，点击「连接谷地工坊」。0.1.1：点击「连接谷地工坊」直接复用当前 Session 的 MCP live_connect，打开官方配对 URL；在 PetitMaker 内亲自确认，按钮自动轮询连接结果，无需手抄配对码或向模型回复已连接。不会自动执行地图操作。已连接时只检查状态，不再打开新的地图。对于非公开仓库，须具备 Git 仓库访问权限；实际内嵌页面与 MCP 配对尚待验收。
 
+### 0.1.4 完整候选目录与扩充审美图鉴
+
+- [688 项分类索引](skills/outdoor-planning/references/catalog/README.md)：家具及装饰相关七类目录全部纳入，按需查询；与 GameWith 社区家具图鉴 946 个名称同名匹配 668 项，20 项尚待别名/版本核对。
+- [53 件真实物件审美图鉴](skills/outdoor-planning/references/item-aesthetics.md)：增加 30 件目视核对物件；其余 635 件仅为目录元数据候选，未通过视觉审核。
+- 仍由实时 MCP 核对可放置性及属性，库存由用户确认。不复制原图，不新增运行服务、本地数据库或新的 MCP；真实 3D 验收未运行。
+
 ### 0.1.3 家具与庭院审美知识样板
 
 新增 [23 件真实物品审美图鉴](skills/outdoor-planning/references/item-aesthetics.md) 和 [5 类庭院场景搭配](skills/outdoor-planning/references/courtyard-scenes.md)，接入原 outdoor-planning Skill 按需读取。每件已核对同一上游版本的真实目录及缩略图，原图仅链接、不随插件分发；描述外观与建议风格、搭配、朝向及反例独立记录。实际候选仍查询 MCP 和玩家库存，场景尚待真实 3D 验收。知识内容更新，不新增工具、MCP 或预览窗口，不变更地图和连接实现。
