@@ -218,6 +218,7 @@ export async function activateKnowledgeRelease({
     expectedKind: 'knowledge',
     expectedPackageId,
   })
+  if (verified.manifest.version !== version) fail('Knowledge release directory and manifest version differ')
   const pointer = {
     version,
     manifestSha256: verified.manifestSha256,
@@ -258,6 +259,7 @@ export async function readActiveKnowledge({
     path.join(path.dirname(pointerPath), 'releases', pointer.version),
     { publicKey, expectedKind: 'knowledge', expectedPackageId },
   )
+  if (verified.manifest.version !== pointer.version) fail('active Knowledge directory and manifest version differ')
   if (verified.manifestSha256 !== pointer.manifestSha256) fail('active Knowledge manifest no longer matches active.json')
   return { ...pointer, manifest: verified.manifest }
 }
@@ -302,6 +304,7 @@ export async function activateSkillRelease({
     expectedKind: 'skill',
     expectedPackageId,
   })
+  if (verified.manifest.version !== version) fail('Skill release directory and manifest version differ')
   const currentPath = path.join(skillRoot, 'current')
   const stagePath = path.join(skillRoot, `.current-${randomUUID()}`)
   const backupPath = path.join(skillRoot, 'backups', `${Date.now()}-${randomUUID()}`)
@@ -331,6 +334,50 @@ export async function activateSkillRelease({
     currentPath,
     backupPath: await exists(backupPath) ? backupPath : undefined,
     manifestSha256: verified.manifestSha256,
+  }
+}
+
+
+/**
+ * Roll back the active Skill directory to the newest retained backup.
+ * The caller must obtain explicit user confirmation before invoking this function.
+ */
+export async function rollbackSkillDirectory(dataDirectory) {
+  const skillRoot = path.join(path.resolve(dataDirectory), 'skills')
+  const currentPath = path.join(skillRoot, 'current')
+  const backupRoot = path.join(skillRoot, 'backups')
+  let backups
+  try {
+    backups = (await readdir(backupRoot, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort()
+      .reverse()
+  } catch (error) {
+    if (error?.code === 'ENOENT') fail('no retained Skill backup is available')
+    throw error
+  }
+  if (backups.length === 0) fail('no retained Skill backup is available')
+  const selectedBackup = path.join(backupRoot, backups[0])
+  const retainedCurrent = path.join(backupRoot, `${Date.now()}-rollback-${randomUUID()}`)
+  let hadCurrent = false
+  try {
+    await lstat(currentPath)
+    hadCurrent = true
+    await rename(currentPath, retainedCurrent)
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error
+  }
+  try {
+    await rename(selectedBackup, currentPath)
+  } catch (error) {
+    if (hadCurrent) await rename(retainedCurrent, currentPath)
+    throw error
+  }
+  return {
+    currentPath,
+    rolledBackFrom: selectedBackup,
+    retainedCurrent: hadCurrent ? retainedCurrent : undefined,
   }
 }
 
