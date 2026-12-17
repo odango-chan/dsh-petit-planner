@@ -60,23 +60,28 @@ npm run test:mcp -- /path/to/package/petitmaker-mcp.mjs
 
 卸载使用 DSH Plugins 页面移除 Bundle（如需重启，按提示执行）。该 Bundle 不改变默认 Preset。
 
-## P0-C：独立更新核心（第一步）
+## P0-C：独立更新管理
 
-当前分支新增了本地 Skill / Knowledge 包校验与激活核心：
+### P0-C.1 本地更新核心
 
 - Ed25519 签名 + 文件 SHA-256 校验；
 - 拒绝路径穿越、符号链接和重复文件路径；
 - Skill 与 Knowledge 使用独立版本目录；
 - Knowledge 通过 active.json 激活，Skill 保留上一版本目录以支持恢复；
-- 更新核心不联网、不内置发布地址或签名密钥，不自动安装。
+- 不联网、不内置发布地址或生产签名密钥，不自动安装。
 
-本阶段尚未接入 DSH Host / Client、设置页或发布清单下载；真实 DSH UI、Windows 文件替换和 watcher 热刷新仍待验收。详见 [P0-C updater core 说明](docs/update-core.md)。
+### P0-C.2 Host 接入（第一片）
 
-运行更新核心测试：
+当前分支已增加 Host 侧最小集成：
 
-```sh
-npm run test:updater
-```
+- Bundle 新增 `petit-planner-updater` Host 插件入口；
+- 通过 DSH Typert Remote API 注册 `petitPlanner.getStatus` 与 `petitPlanner.checkUpdates`；
+- 仅允许 Owner 读取更新管理状态；
+- 状态读取 DSH 数据目录下的 Skill / Knowledge 激活信息；
+- 发布渠道尚未配置时明确返回 `SOURCE_UNAVAILABLE`，不发起网络请求；
+- Skill Filesystem 的 customSkillDirs 指向插件专属 DSH 数据目录（rank 300），插件包内 Skill 作为 bundledSkillDir（rank 600）；复用 DSH watcher，不自建 Registry 或 watcher。
+
+当前尚未完成 Client 设置页、用户确认交互、远端发布清单/下载、密钥治理和真实 DSH UI / watcher 热刷新验收。详见 [P0-C updater core 说明](docs/update-core.md)。
 
 ## 上游资料
 
