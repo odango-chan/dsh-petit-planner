@@ -1,23 +1,8 @@
 import { dshPath } from '@deepseek-ai/dsh-home-paths'
 import { RemoteError, TypertRemoteService, principalOf } from '@deepseek-ai/dsh-typert-protocol'
-import { TYPERT_REMOTE } from '../remote.mjs'
+import { readUpdaterStatus } from './status.mjs'
 
 const PLUGIN_VERSION = '0.1.0'
-const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
-
-async function readJson(file) {
-  try {
-    return JSON.parse(await readFile(file, 'utf8'))
-  } catch (error) {
-    if (error?.code === 'ENOENT') return undefined
-    throw error
-  }
-}
-
-function versionOf(manifest, field) {
-  const value = manifest?.[field] ?? manifest?.version
-  return typeof value === 'string' ? value : undefined
-}
 
 /** Owner-only local status and release-source reporting for Petit Planner. */
 export class PetitPlannerUpdater extends TypertRemoteService {
@@ -29,7 +14,11 @@ export class PetitPlannerUpdater extends TypertRemoteService {
 
   assertOwner() {
     if (principalOf(this.ctx.invocation) !== undefined) {
-      throw new RemoteError('updater/owner-required', 'Petit Planner update management is restricted to the local owner.', {})
+      throw new RemoteError(
+        'updater/owner-required',
+        'Petit Planner update management is restricted to the local owner.',
+        {},
+      )
     }
   }
 
@@ -56,10 +45,7 @@ export class PetitPlannerUpdater extends TypertRemoteService {
   }
 }
 
-/** Register the generated Remote contract and the local updater service. */
+/** The package Loader registers ./typert before this service is activated. */
 export function applyUpdater(ctx) {
-  ctx.inject(['typert'], scope => {
-    scope.effect(() => scope.typert.remotes.register(TYPERT_REMOTE), 'petit-planner: Typert Remote contribution')
-  })
   ctx.plugin(PetitPlannerUpdater)
 }
