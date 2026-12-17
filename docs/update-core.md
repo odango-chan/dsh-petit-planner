@@ -71,13 +71,13 @@ $DSH_HOME/data/petit-planner/
 - `verifyPackageDirectory(directory, { publicKey, expectedKeyId, expectedKind, expectedPackageId?, compatibility })`
 - `installSkillRelease(options)`
 - `activateSkillRelease(options)`
-- `rollbackSkillDirectory(dataDirectory)`
-- `recoverSkillDirectory(dataDirectory)`
+- `rollbackSkillDirectory({ dataDirectory, publicKey, expectedKeyId, expectedPackageId?, compatibility })`
+- `recoverSkillDirectory({ dataDirectory, publicKey, expectedKeyId, expectedPackageId?, compatibility })`
 - `installKnowledgeRelease(options)`
 - `activateKnowledgeRelease(options)`
 - `readActiveKnowledge(options)`
 
-Skill activation is a mutating operation. The caller must obtain explicit user confirmation before invoking `activateSkillRelease`. Knowledge activation is also an explicit operation; this core does not schedule or silently install updates.
+Skill activation and explicit rollback are mutating operations. The caller must obtain user confirmation before invoking `activateSkillRelease` or `rollbackSkillDirectory`. Both rollback and interrupted-activation recovery re-verify the retained Skill signature, file hashes, key identity and compatibility context before restoring it. Knowledge activation is also an explicit operation; this core does not schedule or silently install updates.
 
 ## Known limitations before the full update loop
 
