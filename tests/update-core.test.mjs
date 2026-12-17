@@ -25,17 +25,34 @@ function sorted(value) {
 }
 
 function makeManifest({ kind, packageId, version, payloadPath, payload, privateKey }) {
-  const manifest = {
-    kind,
-    packageId,
-    version,
-    ...(kind === 'skill' ? { skillFormatVersion: '1' } : { knowledgeSchemaVersion: '1', gameVersion: '1.x' }),
-    files: [{
-      path: payloadPath,
-      sha256: createHash('sha256').update(payload).digest('hex'),
-      size: Buffer.byteLength(payload),
-    }],
+  const files = [{
+    path: payloadPath,
+    sha256: createHash('sha256').update(payload).digest('hex'),
+    size: Buffer.byteLength(payload),
+  }]
+  const common = {
+    publishedAt: '2026-12-17T00:00:00.000Z',
+    minimumPluginApi: '1',
+    releaseNotes: 'Test release.',
+    files,
   }
+  const manifest = kind === 'skill'
+    ? {
+      skillId: packageId,
+      skillVersion: version,
+      skillFormatVersion: '1',
+      supportedKnowledgeSchema: '1',
+      dshCompatibility: '>=0.3.0-rc.3 <0.4.0',
+      ...common,
+    }
+    : {
+      packageId,
+      knowledgeVersion: version,
+      knowledgeSchemaVersion: '1',
+      gameVersion: '1.x',
+      sourceRevision: 'test-revision',
+      ...common,
+    }
   const signature = sign(
     null,
     Buffer.from(JSON.stringify(sorted(manifest))),
@@ -62,7 +79,8 @@ async function fixturePackage(root, {
     await writeFile(path.join(directory, payloadPath), payload)
   }
   const manifest = makeManifest({ kind, packageId, version, payloadPath, payload, privateKey })
-  await writeFile(path.join(directory, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+  const manifestName = kind === 'skill' ? 'skill-manifest.json' : 'manifest.json'
+  await writeFile(path.join(directory, manifestName), `${JSON.stringify(manifest, null, 2)}\n`)
   return directory
 }
 
@@ -81,7 +99,7 @@ test('verifies signed package manifest and every listed file', async (t) => {
     expectedPackageId: 'petit-planner-knowledge',
     expectedKeyId,
   })
-  assert.equal(verified.manifest.version, '1.0.0')
+  assert.equal(verified.manifest.knowledgeVersion, '1.0.0')
   assert.equal(verified.files.length, 1)
 })
 
@@ -118,7 +136,7 @@ test('rejects path traversal in a signed manifest', async (t) => {
     payloadPath: '../outside.json',
   })
   await assert.rejects(
-    verifyPackageDirectory(directory, { publicKey, expectedKeyId }),
+    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge', expectedKeyId }),
     /unsafe manifest path/,
   )
 })
@@ -134,14 +152,14 @@ test('installs Knowledge as an immutable release and atomically activates its po
   const pointer = await activateKnowledgeRelease({ dataDirectory, version: '1.0.0', publicKey, expectedKeyId })
   assert.equal(pointer.version, '1.0.0')
   const active = await readActiveKnowledge({ dataDirectory, publicKey, expectedKeyId })
-  assert.equal(active.manifest.version, '1.0.0')
+  assert.equal(active.manifest.knowledgeVersion, '1.0.0')
   assert.equal(await readFile(path.join(installed.releasePath, 'catalog/items.jsonl'), 'utf8'), '{"id":"flower-daisy"}\n')
 
   const nextSource = await fixturePackage(root, { privateKey, version: '1.1.0', payload: '{"id":"flower-rose"}\n' })
   await installKnowledgeRelease({ sourceDirectory: nextSource, dataDirectory, publicKey, expectedKeyId })
   await activateKnowledgeRelease({ dataDirectory, version: '1.1.0', publicKey, expectedKeyId })
   const nextActive = await readActiveKnowledge({ dataDirectory, publicKey, expectedKeyId })
-  assert.equal(nextActive.manifest.version, '1.1.0')
+  assert.equal(nextActive.manifest.knowledgeVersion, '1.1.0')
 })
 
 test('activates Skill only from a verified release and retains the previous directory', async (t) => {
