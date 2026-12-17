@@ -431,7 +431,13 @@ export async function activateSkillRelease({
  * Roll back the active Skill directory to the newest retained backup.
  * The caller must obtain explicit user confirmation before invoking this function.
  */
-export async function rollbackSkillDirectory(dataDirectory) {
+export async function rollbackSkillDirectory({
+  dataDirectory,
+  publicKey,
+  expectedPackageId = 'outdoor-planning',
+  expectedKeyId,
+  compatibility,
+}) {
   const skillRoot = path.join(path.resolve(dataDirectory), 'skills')
   const currentPath = path.join(skillRoot, 'current')
   const backupRoot = path.join(skillRoot, 'backups')
@@ -448,7 +454,15 @@ export async function rollbackSkillDirectory(dataDirectory) {
   }
   if (backups.length === 0) fail('no retained Skill backup is available')
   const selectedBackup = path.join(backupRoot, backups[0])
-  const retainedCurrent = path.join(backupRoot, `${Date.now()}-rollback-${randomUUID()}`)
+  await verifyPackageDirectory(selectedBackup, {
+    publicKey,
+    expectedKind: 'skill',
+    expectedPackageId,
+    expectedKeyId,
+    compatibility,
+  })
+
+  const retainedCurrent = path.join(backupRoot, Date.now() + '-rollback-' + randomUUID())
   let hadCurrent = false
   try {
     await lstat(currentPath)
@@ -471,7 +485,13 @@ export async function rollbackSkillDirectory(dataDirectory) {
 }
 
 /** Restore the most recent retained Skill directory when current/ is absent. */
-export async function recoverSkillDirectory(dataDirectory) {
+export async function recoverSkillDirectory({
+  dataDirectory,
+  publicKey,
+  expectedPackageId = 'outdoor-planning',
+  expectedKeyId,
+  compatibility,
+}) {
   const skillRoot = path.join(path.resolve(dataDirectory), 'skills')
   const currentPath = path.join(skillRoot, 'current')
   try {
@@ -494,6 +514,13 @@ export async function recoverSkillDirectory(dataDirectory) {
   }
   if (backups.length === 0) return { recovered: false, currentPath }
   const backupPath = path.join(backupRoot, backups[0])
+  await verifyPackageDirectory(backupPath, {
+    publicKey,
+    expectedKind: 'skill',
+    expectedPackageId,
+    expectedKeyId,
+    compatibility,
+  })
   await rename(backupPath, currentPath)
   return { recovered: true, currentPath, backupPath }
 }
