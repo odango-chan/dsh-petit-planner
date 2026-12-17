@@ -105,7 +105,7 @@ test('rejects payload tampering even when the manifest signature remains valid',
   const directory = await fixturePackage(root, { privateKey })
   await writeFile(path.join(directory, 'catalog/items.jsonl'), '{"id":"tampered"}\n')
   await assert.rejects(
-    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge' }),
+    verifyPackageDirectory(directory, { publicKey, expectedKind: 'knowledge', expectedKeyId }),
     /SHA-256 mismatch/,
   )
 })
@@ -138,9 +138,9 @@ test('installs Knowledge as an immutable release and atomically activates its po
   assert.equal(await readFile(path.join(installed.releasePath, 'catalog/items.jsonl'), 'utf8'), '{"id":"flower-daisy"}\n')
 
   const nextSource = await fixturePackage(root, { privateKey, version: '1.1.0', payload: '{"id":"flower-rose"}\n' })
-  await installKnowledgeRelease({ sourceDirectory: nextSource, dataDirectory, publicKey })
+  await installKnowledgeRelease({ sourceDirectory: nextSource, dataDirectory, publicKey, expectedKeyId })
   await activateKnowledgeRelease({ dataDirectory, version: '1.1.0', publicKey, expectedKeyId })
-  const nextActive = await readActiveKnowledge({ dataDirectory, publicKey })
+  const nextActive = await readActiveKnowledge({ dataDirectory, publicKey, expectedKeyId })
   assert.equal(nextActive.manifest.version, '1.1.0')
 })
 
@@ -185,8 +185,8 @@ test('rolls back to the retained Skill directory and keeps the replaced version'
     payload: 'new skill\n',
     privateKey,
   })
-  await installSkillRelease({ sourceDirectory, dataDirectory, publicKey })
-  await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey })
+  await installSkillRelease({ sourceDirectory, dataDirectory, publicKey, expectedKeyId })
+  await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey, expectedKeyId })
 
   const rollback = await rollbackSkillDirectory(dataDirectory)
   assert.equal(await readFile(path.join(dataDirectory, 'skills', 'current', 'outdoor-planning', 'SKILL.md'), 'utf8'), 'old skill\n')
