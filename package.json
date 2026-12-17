@@ -9,7 +9,8 @@
     "./remote": "./src/remote.mjs",
     "./package.json": "./package.json",
     "./cordis.patch.yml": "./cordis.patch.yml",
-    "./client": "./lib/client.js"
+    "./client": "./lib/client.js",
+    "./typert": "./src/typert.mjs"
   },
   "files": [
     "cordis.patch.yml",
@@ -21,7 +22,8 @@
     "src/host",
     "src/index.mjs",
     "lib/client.js",
-    "src/client"
+    "src/client",
+    "src/typert.mjs"
   ],
   "dsh": {
     "bundle": {
