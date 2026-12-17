@@ -33,13 +33,15 @@
         "@deepseek-ai/dsh-client-ui-slots/client",
         "@deepseek-ai/dsh-client-locale/client",
         "@deepseek-ai/dsh-client-ui-plugin-manager/client",
-        "react"
+        "react",
+        "@deepseek-ai/dsh-typert-protocol/remote-info"
       ],
       "inject": [
         "@deepseek-ai/dsh-api-gateway",
         "@deepseek-ai/dsh-client-ui-slots",
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-plugin-manager"
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-typert-protocol"
       ],
       "platform": "web",
       "immediately": true
