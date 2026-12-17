@@ -33,7 +33,7 @@ test('reports selected Skill and Knowledge releases without claiming signature r
     files: [{ path: 'outdoor-planning/SKILL.md', sha256: 'a'.repeat(64) }],
   })
   await mkdir(path.join(root, 'skills/current/outdoor-planning'), { recursive: true })
-  await writeFile(path.join(root, 'skills/current/outdoor-planning/SKILL.md'), '---\\nname: outdoor-planning\\ndescription: test\\n---\\n')
+  await writeFile(path.join(root, 'skills/current/outdoor-planning/SKILL.md'), `---\nname: outdoor-planning\ndescription: test\n---\n`)
   await writeJson(path.join(root, 'knowledge/active.json'), {
     version: '3.2.0', manifestSha256: 'a'.repeat(64),
   })
