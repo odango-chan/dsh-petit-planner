@@ -5,7 +5,7 @@ import { RemoteError, TypertRemoteService, principalOf } from '@deepseek-ai/dsh-
 import { TYPERT_REMOTE } from '../remote.mjs'
 
 const PLUGIN_VERSION = '0.1.0'
-const DATA_ROOT = dshPath('data', 'petit-planner')
+const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 
 async function readJson(file) {
   try {
@@ -37,27 +37,30 @@ export class PetitPlannerUpdater extends TypertRemoteService {
 
   async getStatus() {
     this.assertOwner()
+    const dataRoot = dshPath('data', 'petit-planner')
     const [skillManifest, knowledgePointer] = await Promise.all([
-      readJson(path.join(DATA_ROOT, 'skills', 'current', 'manifest.json')),
-      readJson(path.join(DATA_ROOT, 'knowledge', 'active.json')),
+      readJson(path.join(dataRoot, 'skills', 'current', 'manifest.json')),
+      readJson(path.join(dataRoot, 'knowledge', 'active.json')),
     ])
 
+    const pointerVersion = typeof knowledgePointer?.version === 'string'
+      && VERSION_PATTERN.test(knowledgePointer.version) ? knowledgePointer.version : undefined
     let knowledgeManifest
-    if (knowledgePointer && typeof knowledgePointer.version === 'string') {
+    if (pointerVersion !== undefined) {
       knowledgeManifest = await readJson(path.join(
-        DATA_ROOT, 'knowledge', 'releases', knowledgePointer.version, 'manifest.json',
+        dataRoot, 'knowledge', 'releases', pointerVersion, 'manifest.json',
       ))
     }
 
     const skillVersion = versionOf(skillManifest, 'skillVersion')
-    const knowledgeVersion = versionOf(knowledgeManifest, 'knowledgeVersion') ?? knowledgePointer?.version
+    const knowledgeVersion = versionOf(knowledgeManifest, 'knowledgeVersion') ?? pointerVersion
     return {
       pluginVersion: PLUGIN_VERSION,
       skillVersion: skillVersion ?? null,
       knowledgeVersion: knowledgeVersion ?? null,
       skillState: skillManifest ? (skillVersion ? 'ACTIVE_UNVERIFIED' : 'INVALID') : 'NOT_INSTALLED',
       knowledgeState: knowledgePointer
-        ? (knowledgeManifest && knowledgeVersion ? 'ACTIVE_UNVERIFIED' : 'INVALID')
+        ? (pointerVersion !== undefined && knowledgeManifest && knowledgeVersion ? 'ACTIVE_UNVERIFIED' : 'INVALID')
         : 'NOT_INSTALLED',
       releaseSourceConfigured: false,
     }
