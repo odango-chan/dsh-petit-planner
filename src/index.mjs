@@ -5,7 +5,7 @@ export const inject = ['typert', 'typertGateway']
 
 export function apply(ctx) {
   ctx.inject(['settings'], scope => {
-    scope.settings.configure({ auto: false }, ctx.fiber)
+    scope.effect(() => scope.settings.configure({ auto: false }, ctx.fiber), 'petit-planner: disable generated settings form')
   })
   applyUpdater(ctx)
 }
