@@ -182,6 +182,7 @@ test('activates Skill only from a verified release and retains the previous dire
   const activated = await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey, expectedKeyId })
 
   assert.equal(activated.version, '2.0.0')
+  assert.equal(JSON.parse(await readFile(path.join(dataDirectory, 'skills', 'current', 'skill-manifest.json'), 'utf8')).skillVersion, '2.0.0')
   assert.equal(await readFile(path.join(dataDirectory, 'skills', 'current', 'outdoor-planning', 'SKILL.md'), 'utf8'), 'new skill\n')
   assert.equal(await readFile(path.join(activated.backupPath, 'outdoor-planning', 'SKILL.md'), 'utf8'), 'old skill\n')
   assert.equal(await readFile(path.join(installed.releasePath, 'outdoor-planning', 'SKILL.md'), 'utf8'), 'new skill\n')
