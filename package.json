@@ -5,6 +5,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/index.mjs",
+    "./remote": "./src/remote.mjs",
     "./package.json": "./package.json",
     "./cordis.patch.yml": "./cordis.patch.yml"
   },
@@ -13,7 +15,10 @@
     "skills",
     "README.md",
     "examples",
-    "src"
+    "src",
+    "src/remote.mjs",
+    "src/host",
+    "src/index.mjs"
   ],
   "dsh": {
     "bundle": {
@@ -28,5 +33,14 @@
     "test": "python3 tests/check_bundle.py && python3 tests/check-demo-v2.py && node --test tests/update-core.test.mjs",
     "test:mcp": "node tests/probe-mcp.mjs",
     "test:updater": "node --test tests/update-core.test.mjs"
+  },
+  "main": "./src/index.mjs",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-home-paths": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.3"
+  },
+  "dependencies": {
+    "zod": "4.6.6"
   }
 }
