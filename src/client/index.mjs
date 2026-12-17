@@ -1,5 +1,5 @@
 import { createElement, useEffect, useState } from 'react'
-import { TYPERT_REMOTE } from '../remote.mjs'
+import { TYPERT_REMOTE } from 'dsh-petit-planner/remote'
 
 const NAME = 'petit-planner-updater'
 const NAMESPACE = 'petitPlannerSettings'
