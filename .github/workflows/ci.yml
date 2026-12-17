@@ -37,6 +37,6 @@ jobs:
       - name: Check exported map geometry
         run: python tests/check-demo-v2.py
       - name: Test signed updater core
-        run: node --test tests/update-core.test.mjs
+        run: node --test tests/update-core.test.mjs tests/host-status.test.mjs
       - name: Build DSH Client module and verify package contents
         run: npm run build:client && npm pack --dry-run
