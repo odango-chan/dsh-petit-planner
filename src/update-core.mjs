@@ -15,7 +15,7 @@ import {
 } from 'node:fs/promises'
 import path from 'node:path'
 
-const MANIFEST_NAME = 'manifest.json'
+const MANIFEST_NAMES = Object.freeze({ skill: 'skill-manifest.json', knowledge: 'manifest.json' })
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 const SHA256_PATTERN = /^[a-f0-9]{64}$/
 
@@ -49,7 +49,7 @@ function validateRelativePath(relativePath) {
   if (segments.some((part) => part === '' || part === '.' || part === '..' || part.includes(':'))) {
     fail(`unsafe manifest path: ${relativePath}`)
   }
-  if (relativePath === MANIFEST_NAME) fail('manifest.json must not list itself as a payload file')
+  if (Object.values(MANIFEST_NAMES).includes(relativePath)) fail('a package manifest must not list itself as a payload file')
   return segments
 }
 
@@ -66,50 +66,77 @@ async function regularFileUnder(root, relativePath) {
   return current
 }
 
-function validateManifest(manifest, { expectedKind, expectedPackageId, expectedKeyId } = {}) {
+function validateManifest(manifest, {
+  expectedKind,
+  expectedPackageId,
+  expectedKeyId,
+} = {}) {
   if (!isRecord(manifest)) fail('manifest root must be an object')
-  if (!['skill', 'knowledge'].includes(manifest.kind)) fail('manifest kind must be skill or knowledge')
-  if (expectedKind && manifest.kind !== expectedKind) fail(`expected ${expectedKind} package, received ${manifest.kind}`)
-  if (typeof manifest.packageId !== 'string' || manifest.packageId.length === 0) fail('packageId is required')
-  if (expectedPackageId && manifest.packageId !== expectedPackageId) fail(`unexpected packageId: ${manifest.packageId}`)
-  if (typeof manifest.version !== 'string' || !VERSION_PATTERN.test(manifest.version)) fail('version must be a semantic version')
+  if (!Object.hasOwn(MANIFEST_NAMES, expectedKind)) fail('expectedKind must be skill or knowledge')
+
+  const identity = expectedKind === 'skill' ? manifest.skillId : manifest.packageId
+  const version = expectedKind === 'skill' ? manifest.skillVersion : manifest.knowledgeVersion
+  if (typeof identity !== 'string' || identity.length === 0) {
+    fail(expectedKind === 'skill' ? 'skillId is required' : 'packageId is required')
+  }
+  if (expectedPackageId && identity !== expectedPackageId) fail('unexpected package identity: ' + identity)
+  if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) fail(expectedKind + ' version must be a semantic version')
+
+  if (expectedKind === 'skill') {
+    if (typeof manifest.skillFormatVersion !== 'string') fail('skillFormatVersion is required')
+    if (typeof manifest.minimumPluginApi !== 'string') fail('minimumPluginApi is required')
+    if (typeof manifest.supportedKnowledgeSchema !== 'string') fail('supportedKnowledgeSchema is required')
+    if (typeof manifest.dshCompatibility !== 'string') fail('dshCompatibility is required')
+  } else {
+    if (typeof manifest.knowledgeSchemaVersion !== 'string') fail('knowledgeSchemaVersion is required')
+    if (typeof manifest.gameVersion !== 'string') fail('gameVersion is required')
+    if (typeof manifest.sourceRevision !== 'string') fail('sourceRevision is required')
+    if (typeof manifest.minimumPluginApi !== 'string') fail('minimumPluginApi is required')
+  }
+
+  if (typeof manifest.publishedAt !== 'string' || Number.isNaN(Date.parse(manifest.publishedAt))) {
+    fail('publishedAt must be a valid date string')
+  }
+  if (typeof manifest.releaseNotes !== 'string') fail('releaseNotes is required')
   if (!Array.isArray(manifest.files) || manifest.files.length === 0) fail('manifest files must be a non-empty array')
   if (!isRecord(manifest.signature) || manifest.signature.algorithm !== 'Ed25519'
     || typeof manifest.signature.keyId !== 'string'
     || typeof manifest.signature.value !== 'string') fail('Ed25519 signature metadata is required')
   if (typeof expectedKeyId !== 'string' || expectedKeyId.length === 0) fail('a trusted signing keyId is required')
   if (manifest.signature.keyId !== expectedKeyId) fail('unexpected signing keyId')
-  if (manifest.kind === 'skill' && typeof manifest.skillFormatVersion !== 'string') fail('skillFormatVersion is required')
-  if (manifest.kind === 'knowledge' && typeof manifest.knowledgeSchemaVersion !== 'string') fail('knowledgeSchemaVersion is required')
-  if (manifest.kind === 'skill' && !manifest.files.some((entry) => entry?.path === `${manifest.packageId}/SKILL.md`)) {
-    fail(`Skill package must include ${manifest.packageId}/SKILL.md`)
+
+  if (expectedKind === 'skill'
+    && !manifest.files.some((entry) => entry?.path === manifest.skillId + '/SKILL.md')) {
+    fail('Skill package must include ' + manifest.skillId + '/SKILL.md')
   }
 
   const seen = new Set()
   for (const entry of manifest.files) {
     if (!isRecord(entry)) fail('each manifest file entry must be an object')
     validateRelativePath(entry.path)
-    if (seen.has(entry.path)) fail(`duplicate manifest path: ${entry.path}`)
+    if (seen.has(entry.path)) fail('duplicate manifest path: ' + entry.path)
     seen.add(entry.path)
-    if (typeof entry.sha256 !== 'string' || !SHA256_PATTERN.test(entry.sha256)) fail(`invalid SHA-256 for ${entry.path}`)
-    if (entry.size !== undefined && (!Number.isSafeInteger(entry.size) || entry.size < 0)) fail(`invalid file size for ${entry.path}`)
+    if (typeof entry.sha256 !== 'string' || !SHA256_PATTERN.test(entry.sha256)) fail('invalid SHA-256 for ' + entry.path)
+    if (entry.size !== undefined && (!Number.isSafeInteger(entry.size) || entry.size < 0)) fail('invalid file size for ' + entry.path)
   }
 }
 
-async function readManifest(directory) {
+async function readManifest(directory, expectedKind) {
+  if (!Object.hasOwn(MANIFEST_NAMES, expectedKind)) fail('expectedKind must be skill or knowledge')
   const root = path.resolve(directory)
   const rootStat = await lstat(root)
   if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) fail('package root must be a real directory')
-  const manifestPath = path.join(root, MANIFEST_NAME)
+  const manifestFileName = MANIFEST_NAMES[expectedKind]
+  const manifestPath = path.join(root, manifestFileName)
   const manifestStat = await lstat(manifestPath)
-  if (!manifestStat.isFile() || manifestStat.isSymbolicLink()) fail('manifest.json must be a regular file')
+  if (!manifestStat.isFile() || manifestStat.isSymbolicLink()) fail(manifestFileName + ' must be a regular file')
   let manifest
   try {
     manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
   } catch (error) {
-    fail(`cannot parse manifest.json: ${error instanceof Error ? error.message : String(error)}`)
+    fail('cannot parse ' + manifestFileName + ': ' + (error instanceof Error ? error.message : String(error)))
   }
-  return { root, manifest }
+  return { root, manifest, manifestFileName }
 }
 
 /**
