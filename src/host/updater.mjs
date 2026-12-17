@@ -80,6 +80,8 @@ export class PetitPlannerUpdater extends TypertRemoteService {
 
 /** Register the generated Remote contract and the local updater service. */
 export function applyUpdater(ctx) {
-  ctx.inject(['typert'], scope => scope.typert.remotes.register(TYPERT_REMOTE))
+  ctx.inject(['typert'], scope => {
+    scope.effect(() => scope.typert.remotes.register(TYPERT_REMOTE), 'petit-planner: Typert Remote contribution')
+  })
   ctx.plugin(PetitPlannerUpdater)
 }
