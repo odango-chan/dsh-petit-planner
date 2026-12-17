@@ -1,5 +1,3 @@
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
 import { dshPath } from '@deepseek-ai/dsh-home-paths'
 import { RemoteError, TypertRemoteService, principalOf } from '@deepseek-ai/dsh-typert-protocol'
 import { TYPERT_REMOTE } from '../remote.mjs'
@@ -37,33 +35,10 @@ export class PetitPlannerUpdater extends TypertRemoteService {
 
   async getStatus() {
     this.assertOwner()
-    const dataRoot = dshPath('data', 'petit-planner')
-    const [skillManifest, knowledgePointer] = await Promise.all([
-      readJson(path.join(dataRoot, 'skills', 'current', 'manifest.json')),
-      readJson(path.join(dataRoot, 'knowledge', 'active.json')),
-    ])
-
-    const pointerVersion = typeof knowledgePointer?.version === 'string'
-      && VERSION_PATTERN.test(knowledgePointer.version) ? knowledgePointer.version : undefined
-    let knowledgeManifest
-    if (pointerVersion !== undefined) {
-      knowledgeManifest = await readJson(path.join(
-        dataRoot, 'knowledge', 'releases', pointerVersion, 'manifest.json',
-      ))
-    }
-
-    const skillVersion = versionOf(skillManifest, 'skillVersion')
-    const knowledgeVersion = versionOf(knowledgeManifest, 'knowledgeVersion') ?? pointerVersion
-    return {
+    return readUpdaterStatus({
+      dataRoot: dshPath('data', 'petit-planner'),
       pluginVersion: PLUGIN_VERSION,
-      skillVersion: skillVersion ?? null,
-      knowledgeVersion: knowledgeVersion ?? null,
-      skillState: skillManifest ? (skillVersion ? 'ACTIVE_UNVERIFIED' : 'INVALID') : 'NOT_INSTALLED',
-      knowledgeState: knowledgePointer
-        ? (pointerVersion !== undefined && knowledgeManifest && knowledgeVersion ? 'ACTIVE_UNVERIFIED' : 'INVALID')
-        : 'NOT_INSTALLED',
-      releaseSourceConfigured: false,
-    }
+    })
   }
 
   async checkUpdates() {
