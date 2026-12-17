@@ -12,6 +12,7 @@ import {
   installSkillRelease,
   readActiveKnowledge,
   recoverSkillDirectory,
+  rollbackSkillDirectory,
   verifyPackageDirectory,
 } from '../src/update-core.mjs'
 
@@ -141,6 +142,30 @@ test('activates Skill only from a verified release and retains the previous dire
   assert.equal(await readFile(path.join(dataDirectory, 'skills', 'current', 'outdoor-planning', 'SKILL.md'), 'utf8'), 'new skill\n')
   assert.equal(await readFile(path.join(activated.backupPath, 'outdoor-planning', 'SKILL.md'), 'utf8'), 'old skill\n')
   assert.equal(await readFile(path.join(installed.releasePath, 'outdoor-planning', 'SKILL.md'), 'utf8'), 'new skill\n')
+})
+
+test('rolls back to the retained Skill directory and keeps the replaced version', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-rollback-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const dataDirectory = path.join(root, 'dsh-data')
+  const oldDirectory = path.join(dataDirectory, 'skills', 'current', 'outdoor-planning')
+  await mkdir(oldDirectory, { recursive: true })
+  await writeFile(path.join(oldDirectory, 'SKILL.md'), 'old skill\\n')
+
+  const sourceDirectory = await fixturePackage(root, {
+    kind: 'skill',
+    packageId: 'outdoor-planning',
+    version: '2.0.0',
+    payloadPath: 'outdoor-planning/SKILL.md',
+    payload: 'new skill\\n',
+    privateKey,
+  })
+  await installSkillRelease({ sourceDirectory, dataDirectory, publicKey })
+  await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey })
+
+  const rollback = await rollbackSkillDirectory(dataDirectory)
+  assert.equal(await readFile(path.join(dataDirectory, 'skills', 'current', 'outdoor-planning', 'SKILL.md'), 'utf8'), 'old skill\\n')
+  assert.equal(await readFile(path.join(rollback.retainedCurrent, 'outdoor-planning', 'SKILL.md'), 'utf8'), 'new skill\\n')
 })
 
 test('recovers the newest retained Skill directory if activation was interrupted', async (t) => {
