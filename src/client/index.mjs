@@ -125,8 +125,8 @@ function SettingsPage({ api, t, view }) {
 export async function apply(ctx) {
   await ctx.effect(async () => {
     const unmountRemote = await ctx.remote.$mount(TYPERT_REMOTE)
-    const api = ctx.remote.petitPlanner
-    ctx.inject(['slots', 'locale'], scope => {
+    ctx.inject(['remote', 'remote.petitPlanner', 'slots', 'locale'], scope => {
+      const api = scope.remote.petitPlanner
       scope.effect(() => scope.locale.register(NAMESPACE, { zh, en }), 'petit-planner: settings locale')
       scope.effect(() => scope.slots.inject('plugins.row.config', () => scope.slots.register({
         name: 'plugins.row.config',
@@ -140,4 +140,4 @@ export async function apply(ctx) {
 }
 
 export const name = NAME
-export const inject = ['remote', 'remote.petitPlanner']
+export const inject = ['remote']
