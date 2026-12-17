@@ -11,6 +11,10 @@ dsh plugin --profile desktop add "github:odango-chan/dsh-petit-planner#demo/git-
 
 本分支包含从同一源码预构建的 Client，DSH 直接获取 Git 包，无需手动 clone、编译、下载 tarball 或授权 prepare 脚本。Bundle 已启用 Web Sidebar Browser；重启 DSH 后新建星布谷地会话，点击「连接谷地工坊」。0.1.1：点击「连接谷地工坊」直接复用当前 Session 的 MCP live_connect，打开官方配对 URL；在 PetitMaker 内亲自确认，按钮自动轮询连接结果，无需手抄配对码或向模型回复已连接。不会自动执行地图操作。已连接时只检查状态，不再打开新的地图。对于非公开仓库，须具备 Git 仓库访问权限；实际内嵌页面与 MCP 配对尚待验收。
 
+### 0.1.2 景观设计刷新
+
+调整 outdoor-planning 规划 Skill 与新增景观构图参考：自然田园以住宅与日常活动为焦点，优先处理空间、留白、层次与材质；功能区共享景观边缘，避免无目的十字轴、强制闭环及过量铺装。先审视局部样板再扩展，建造检查与真实视觉评审独立。模型无图像能力时只报告布局推断，不宣称通过视觉验收。此版未改动连接实现，亦未对真实地图执行写入。
+
 ## Demo 安装（开发者构建）
 
 验证基线：DSH 0.3.0-rc.3（已验证本地 Bundle 安装与配置合成）、PetitMaker MCP 2.5.882（已验证协议）、Node 24.24.0。使用 DSH 的现有 Web profile 和模型；不需要另外填写模型 API Key。须在浏览器和 DSH 同一电脑运行，建议 Chrome/Edge；需要 npm 可访问。本地隔离 Web profile 已验证 Bundle 安装和配置合成；实际 UI 会话与配对待验收。

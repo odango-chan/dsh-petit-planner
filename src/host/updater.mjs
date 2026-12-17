@@ -4,7 +4,7 @@ import { TYPERT_REMOTE } from '../remote.mjs'
 import { readUpdaterStatus } from './status.mjs'
 import { readConnection } from './connection.mjs'
 
-const PLUGIN_VERSION = '0.1.1'
+const PLUGIN_VERSION = '0.1.2'
 /** Owner-only local status and release-source reporting for Petit Planner. */
 export class PetitPlannerUpdater extends TypertRemoteService {
   static inject = ['typert', 'typertGateway', 'agents', 'agentPresets', 'tools', 'sessionController']
