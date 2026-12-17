@@ -14,7 +14,7 @@ This slice provides the security-sensitive local primitives for separately versi
 - Skill activation through a staged directory swap, preserving the previous active directory for recovery/rollback.
 - Startup recovery of the most recent retained Skill directory if a process was interrupted between directory renames.
 
-No network requests are made. No release source or signing key is embedded. Callers must supply a trusted Ed25519 public key, its expected `keyId`, and a locally staged package directory.
+No network requests are made by the local core. No release source or signing key is embedded. Callers must supply a trusted Ed25519 public key, its expected `keyId`, a locally staged package directory, and a compatibility context (`pluginApiVersion`, `skillFormatVersion`, `knowledgeSchemaVersion`, `dshVersion`, `gameVersion`). Verification fails closed when compatibility context is missing or incompatible.
 
 ## Package manifest
 
@@ -25,8 +25,8 @@ Skill package (skill-manifest.json):
   "skillId": "outdoor-planning",
   "skillVersion": "1.2.0",
   "skillFormatVersion": "1",
-  "minimumPluginApi": "1",
-  "supportedKnowledgeSchema": "1",
+  "minimumPluginApi": "1.0.0",
+  "supportedKnowledgeSchema": "^1.0.0",
   "dshCompatibility": ">=0.3.0-rc.3 <0.4.0",
   "publishedAt": "2026-12-17T00:00:00.000Z",
   "releaseNotes": "Example release.",
@@ -79,13 +79,13 @@ $DSH_HOME/data/petit-planner/
 
 Skill activation is a mutating operation. The caller must obtain explicit user confirmation before invoking `activateSkillRelease`. Knowledge activation is also an explicit operation; this core does not schedule or silently install updates.
 
-## Known limitations before Host integration
+## Known limitations before the full update loop
 
-1. No release manifest discovery, HTTP download, key rotation or trust-root provisioning.
-2. No Host service, DSH Remote API, Client settings page or UI confirmation flow yet.
-3. No cleanup/retention policy for old releases; automatic deletion is intentionally absent.
-4. Skill directory replacement is a two-rename transaction. If interrupted with `current/` absent, call `recoverSkillDirectory` before registering the Skill root. `rollbackSkillDirectory` swaps the newest retained backup into `current/` and keeps the replaced version as another backup. The previous directories are retained; no automatic pruning occurs.
-5. Runtime behavior of DSH's watcher against this directory replacement still requires an end-to-end test on DSH 0.3.0-rc.3, including Windows.
+1. No release manifest discovery, HTTP download, retry policy, key rotation or production trust-root provisioning.
+2. Host startup recovery and per-component update transaction serialization are not yet implemented.
+3. The Client currently exposes read-only status and manual Check Updates; user-confirmed install, activation and rollback Remote methods/UI remain pending.
+4. Knowledge activation does not yet retain and atomically restore a last-known-good pointer backup after a post-activation health check; no automatic pruning is implemented.
+5. Runtime behavior of DSH's official watcher against a real Skill replacement still requires end-to-end testing on DSH 0.3.0-rc.3, including Windows.
 6. Release hosting and signing-key custody remain undecided. Do not treat a test key or local package as a production trust root.
 
 ## Verification
