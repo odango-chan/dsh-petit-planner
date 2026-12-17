@@ -28,13 +28,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
-      - name: Install static-check dependency
-        run: python -m pip install pyyaml
+      - name: Install static-check and Client build dependencies
+        run: |
+          python -m pip install pyyaml
+          npm install --legacy-peer-deps --ignore-scripts --no-package-lock
       - name: Check Bundle manifest and DSH preset
         run: python tests/check_bundle.py
       - name: Check exported map geometry
         run: python tests/check-demo-v2.py
       - name: Test signed updater core
         run: node --test tests/update-core.test.mjs
-      - name: Verify package contents
-        run: npm pack --dry-run
+      - name: Build DSH Client module and verify package contents
+        run: npm run build:client && npm pack --dry-run
