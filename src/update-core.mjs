@@ -14,7 +14,9 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import path from 'node:path'
-import { gte, satisfies, valid } from 'semver'
+import semver from 'semver'
+
+const { gte, satisfies, valid } = semver
 
 const MANIFEST_NAMES = Object.freeze({ skill: 'skill-manifest.json', knowledge: 'manifest.json' })
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
