@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -202,9 +202,17 @@ test('activates Skill only from a verified release and retains the previous dire
   const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-skill-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const dataDirectory = path.join(root, 'dsh-data')
-  const oldDirectory = path.join(dataDirectory, 'skills', 'current', 'outdoor-planning')
-  await mkdir(oldDirectory, { recursive: true })
-  await writeFile(path.join(oldDirectory, 'SKILL.md'), 'old skill\n')
+  const oldSource = await fixturePackage(root, {
+    kind: 'skill',
+    packageId: 'outdoor-planning',
+    version: '1.0.0',
+    payloadPath: 'outdoor-planning/SKILL.md',
+    payload: 'old skill\n',
+    privateKey,
+  })
+  const currentRoot = path.join(dataDirectory, 'skills', 'current')
+  await mkdir(path.dirname(currentRoot), { recursive: true })
+  await cp(oldSource, currentRoot, { recursive: true })
 
   const sourceDirectory = await fixturePackage(root, {
     kind: 'skill',
@@ -243,7 +251,7 @@ test('rolls back to the retained Skill directory and keeps the replaced version'
   await installSkillRelease({ sourceDirectory, dataDirectory, publicKey, expectedKeyId, compatibility })
   await activateSkillRelease({ dataDirectory, version: '2.0.0', publicKey, expectedKeyId, compatibility })
 
-  const rollback = await rollbackSkillDirectory(dataDirectory)
+  const rollback = await rollbackSkillDirectory({ dataDirectory, publicKey, expectedKeyId, compatibility })
   assert.equal(await readFile(path.join(dataDirectory, 'skills', 'current', 'outdoor-planning', 'SKILL.md'), 'utf8'), 'old skill\n')
   assert.equal(await readFile(path.join(rollback.retainedCurrent, 'outdoor-planning', 'SKILL.md'), 'utf8'), 'new skill\n')
 })
@@ -253,10 +261,42 @@ test('recovers the newest retained Skill directory if activation was interrupted
   t.after(() => rm(root, { recursive: true, force: true }))
   const dataDirectory = path.join(root, 'dsh-data')
   const backup = path.join(dataDirectory, 'skills', 'backups', '1000-last-known-good')
-  await mkdir(path.join(backup, 'outdoor-planning'), { recursive: true })
-  await writeFile(path.join(backup, 'outdoor-planning', 'SKILL.md'), 'restored skill\n')
+  const sourceDirectory = await fixturePackage(root, {
+    kind: 'skill',
+    packageId: 'outdoor-planning',
+    version: '1.0.0',
+    payloadPath: 'outdoor-planning/SKILL.md',
+    payload: 'restored skill\n',
+    privateKey,
+  })
+  await mkdir(path.dirname(backup), { recursive: true })
+  await cp(sourceDirectory, backup, { recursive: true })
 
-  const result = await recoverSkillDirectory(dataDirectory)
+  const result = await recoverSkillDirectory({ dataDirectory, publicKey, expectedKeyId, compatibility })
   assert.equal(result.recovered, true)
   assert.equal(await readFile(path.join(dataDirectory, 'skills', 'current', 'outdoor-planning', 'SKILL.md'), 'utf8'), 'restored skill\n')
 })
+
+test('refuses to recover a tampered retained Skill backup', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'petit-planner-recovery-tamper-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const dataDirectory = path.join(root, 'dsh-data')
+  const backup = path.join(dataDirectory, 'skills', 'backups', '1000-last-known-good')
+  const sourceDirectory = await fixturePackage(root, {
+    kind: 'skill',
+    packageId: 'outdoor-planning',
+    version: '1.0.0',
+    payloadPath: 'outdoor-planning/SKILL.md',
+    payload: 'known good skill\n',
+    privateKey,
+  })
+  await mkdir(path.dirname(backup), { recursive: true })
+  await cp(sourceDirectory, backup, { recursive: true })
+  await writeFile(path.join(backup, 'outdoor-planning', 'SKILL.md'), 'tampered skill\n')
+
+  await assert.rejects(
+    recoverSkillDirectory({ dataDirectory, publicKey, expectedKeyId, compatibility }),
+    /SHA-256 mismatch/,
+  )
+})
+
