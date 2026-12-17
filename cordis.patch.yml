@@ -41,3 +41,5 @@
               args: !!js "process.platform === 'win32' ? ['/d', '/s', '/c', 'npx -y petitmaker-mcp@2.5.882'] : ['-y', 'petitmaker-mcp@2.5.882']"
               startupTimeoutMs: 120000
               toolCallTimeoutMs: 120000
+- id: ui-sidebar-browser
+  disabled: false

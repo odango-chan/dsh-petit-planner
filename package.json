@@ -53,7 +53,7 @@
   },
   "main": "./src/index.mjs",
   "peerDependencies": {
-    "@deepseek-ai/cordis": "0.3.0-rc.3",
+    "@deepseek-ai/cordis": "~4.2.1",
     "@deepseek-ai/dsh-home-paths": "0.3.0-rc.3",
     "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.3",
     "@deepseek-ai/dsh-api-gateway": "0.3.0-rc.3"

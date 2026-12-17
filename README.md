@@ -2,7 +2,15 @@
 
 星布谷地室外家园景观设计 Agent。在 DeepSeek Harness 中增加「星布谷地 · Petit Planner」模式，通过 PetitMaker MCP 操作谷地工坊的当前地图，以其原有 3D 编辑器展示结果。非游戏官方插件，不修改游戏或 DSH 本体。
 
-## Demo 安装
+## Git 直装体验分支
+
+```sh
+dsh plugin --profile web add github:odango-chan/dsh-petit-planner#demo/git-install-20261217
+```
+
+本分支包含从同一源码预构建的 Client，DSH 直接获取 Git 包，无需手动 clone、编译、下载 tarball 或授权 prepare 脚本。Bundle 已启用 Web Sidebar Browser；重启 DSH 后新建星布谷地会话，点击「打开 PetitMaker 3D」。首次配对仍需在 PetitMaker 内主动授权。对于非公开仓库，须具备 Git 仓库访问权限；实际内嵌页面与 MCP 配对尚待验收。
+
+## Demo 安装（开发者构建）
 
 验证基线：DSH 0.3.0-rc.3（已验证本地 Bundle 安装与配置合成）、PetitMaker MCP 2.5.882（已验证协议）、Node 24.24.0。使用 DSH 的现有 Web profile 和模型；不需要另外填写模型 API Key。须在浏览器和 DSH 同一电脑运行，建议 Chrome/Edge；需要 npm 可访问。本地隔离 Web profile 已验证 Bundle 安装和配置合成；实际 UI 会话与配对待验收。
 
@@ -91,14 +99,14 @@ Client 包构建已通过 Linux / Windows CI，但尚未在真实 DSH 0.3.0-rc.3
 **DSH Browser 启用条件：**
 
 - DSH Desktop：官方 Browser 默认启用。
-- DSH Web profile：官方 Browser 默认禁用，需要在该 profile 的 patch 中启用随附条目：
+- DSH Web profile：官方 Browser 默认禁用，本 Git 体验分支在 Bundle 中启用随附条目：
 
   ```yaml
   - id: ui-sidebar-browser
     disabled: false
   ```
 
-  这是 DSH profile 设置，不是 Petit Planner 自己的浏览器实现。本 Spike 不擅自修改用户 profile。
+  这是 Bundle 声明的 DSH 功能启用项，不是 Petit Planner 自己的浏览器实现，无需用户手工修改 profile。
 
 **本轮只验证入口与页面承载，不宣称 3D 通过。** 仍需在目标 DSH 实例中确认：浏览器 tab 是否成功打开、PetitMaker 是否允许 iframe 嵌入、WebGL 是否可用、浏览器存储是否能保存/恢复地图，以及 PetitMaker MCP 是否操作到同一个浏览器中的当前地图。如果站点响应头禁止 iframe，官方 Sidebar Browser 不能从客户端绕过；应回退到系统浏览器或向 PetitMaker 维护者询问正式嵌入支持，不做剥离安全响应头的代理。
 

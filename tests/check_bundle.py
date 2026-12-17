@@ -7,7 +7,8 @@ class Loader(yaml.SafeLoader): pass
 Loader.add_constructor("tag:yaml.org,2002:js", lambda loader, node: loader.construct_scalar(node))
 manifest = json.loads((root / "package.json").read_text())
 patch = yaml.load((root / manifest["dsh"]["bundle"]["patch"]).read_text(), Loader=Loader)
-assert len(patch) == 1 and list(patch[0]) == ["insert"]
+assert len(patch) == 2 and list(patch[0]) == ["insert"]
+assert patch[1] == {"id": "ui-sidebar-browser", "disabled": False}
 assert len(patch[0]["insert"]) == 2
 entries = {entry["id"]: entry for entry in patch[0]["insert"]}
 updater = entries["petit-planner-updater"]
@@ -26,6 +27,8 @@ skill_config = plugins["skill-filesystem"]["config"]
 assert skill_config["customSkillDirs"] == ["dshPath('data', 'petit-planner', 'skills', 'current')"]
 assert "dsh-petit-planner/package.json" in skill_config["bundledSkillDir"]
 assert manifest["main"] == "./src/index.mjs"
+assert manifest["peerDependencies"]["@deepseek-ai/cordis"] == "~4.2.1"
+assert (root / "lib/client.js").is_file()
 assert manifest["exports"]["./remote"] == "./src/remote.mjs"
 assert manifest["exports"]["./client"] == "./lib/client.js"
 assert manifest["dsh"]["client"]["platform"] == "web"
