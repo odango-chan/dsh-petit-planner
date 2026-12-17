@@ -1,6 +1,6 @@
 {
   "name": "dsh-petit-planner",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Petit Planet outdoor planning preset for DeepSeek Harness and PetitMaker",
   "private": true,
   "type": "module",
@@ -44,10 +44,10 @@
     "dsh": ">=0.3.0-rc.2 <0.4.0"
   },
   "scripts": {
-    "test": "python3 tests/check_bundle.py && python3 tests/check-demo-v2.py && node --test tests/update-core.test.mjs tests/host-status.test.mjs && npm run check:host && npm run check:client",
+    "test": "python3 tests/check_bundle.py && python3 tests/check-demo-v2.py && node --test tests/update-core.test.mjs tests/host-status.test.mjs tests/connection.test.mjs && npm run check:host && npm run check:client",
     "test:mcp": "node tests/probe-mcp.mjs",
     "test:updater": "node --test tests/update-core.test.mjs",
-    "check:host": "node --check src/index.mjs && node --check src/remote.mjs && node --check src/host/updater.mjs && node --check src/host/status.mjs",
+    "check:host": "node --check src/index.mjs && node --check src/remote.mjs && node --check src/host/updater.mjs && node --check src/host/status.mjs && node --check src/host/connection.mjs",
     "build:client": "node scripts/build-client.mjs",
     "check:client": "node --check src/client/index.mjs && node --check scripts/build-client.mjs"
   },

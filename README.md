@@ -5,10 +5,11 @@
 ## Git 直装体验分支
 
 ```sh
-dsh plugin --profile web add github:odango-chan/dsh-petit-planner#demo/git-install-20261217
+dsh plugin --profile desktop add "github:odango-chan/dsh-petit-planner#demo/git-install-20261217"
+# Web 用户改用 --profile web
 ```
 
-本分支包含从同一源码预构建的 Client，DSH 直接获取 Git 包，无需手动 clone、编译、下载 tarball 或授权 prepare 脚本。Bundle 已启用 Web Sidebar Browser；重启 DSH 后新建星布谷地会话，点击「打开 PetitMaker 3D」。首次配对仍需在 PetitMaker 内主动授权。对于非公开仓库，须具备 Git 仓库访问权限；实际内嵌页面与 MCP 配对尚待验收。
+本分支包含从同一源码预构建的 Client，DSH 直接获取 Git 包，无需手动 clone、编译、下载 tarball 或授权 prepare 脚本。Bundle 已启用 Web Sidebar Browser；重启 DSH 后新建星布谷地会话，点击「连接谷地工坊」。0.1.1：点击「连接谷地工坊」直接复用当前 Session 的 MCP live_connect，打开官方配对 URL；在 PetitMaker 内亲自确认，按钮自动轮询连接结果，无需手抄配对码或向模型回复已连接。不会自动执行地图操作。已连接时只检查状态，不再打开新的地图。对于非公开仓库，须具备 Git 仓库访问权限；实际内嵌页面与 MCP 配对尚待验收。
 
 ## Demo 安装（开发者构建）
 
@@ -94,7 +95,7 @@ Client 包构建已通过 Linux / Windows CI，但尚未在真实 DSH 0.3.0-rc.3
 
 ## P0-D：PetitMaker 内嵌浏览器验证（Spike）
 
-本分支新增一个最小入口：在 DSH 会话标题操作区点击「打开 PetitMaker 3D」，调用 DSH 官方 Sidebar Browser 的 `ctx.sidebarRight.openTabIn(sessionId, 'browser', { params: { url } })`，打开官方 `https://petitmaker.cc/` 页面。没有自行实现 iframe、WebView 或 3D 渲染器。
+本分支新增连接入口：在 DSH 会话标题操作区点击「连接谷地工坊」，调用 DSH 官方 Sidebar Browser 的 `ctx.sidebarRight.openTabIn(sessionId, 'browser', { params: { url } })`，打开同一 MCP 会话返回的官方配对 URL（仅允许 https://petitmaker.cc/#pair=...）。仅在用户明确点击时返回链接；轮询不返回配对码。Host 复用 DSH scoped tool pipeline，不调用模型、不新增 MCP 实例。没有自行实现 iframe、WebView 或 3D 渲染器。
 
 **DSH Browser 启用条件：**
 
@@ -108,7 +109,7 @@ Client 包构建已通过 Linux / Windows CI，但尚未在真实 DSH 0.3.0-rc.3
 
   这是 Bundle 声明的 DSH 功能启用项，不是 Petit Planner 自己的浏览器实现，无需用户手工修改 profile。
 
-**本轮只验证入口与页面承载，不宣称 3D 通过。** 仍需在目标 DSH 实例中确认：浏览器 tab 是否成功打开、PetitMaker 是否允许 iframe 嵌入、WebGL 是否可用、浏览器存储是否能保存/恢复地图，以及 PetitMaker MCP 是否操作到同一个浏览器中的当前地图。如果站点响应头禁止 iframe，官方 Sidebar Browser 不能从客户端绕过；应回退到系统浏览器或向 PetitMaker 维护者询问正式嵌入支持，不做剥离安全响应头的代理。
+**本轮已验证真实 DSH 0.3.0-rc.3 Host Remote、原生 MCP live_connect 返回合法链接、状态查询不返回链接，以及更新状态接口。** 真实 Desktop 原生配对、连接确认后的 3D 渲染和地图读写仍待验证。DSH 原生 Browser 的地址检查点可能保留官方配对链接直到页面清理 fragment 或服务重启；插件不另存该链接。 仍需在目标 DSH 实例中确认：浏览器 tab 是否成功打开、PetitMaker 是否允许 iframe 嵌入、WebGL 是否可用、浏览器存储是否能保存/恢复地图，以及 PetitMaker MCP 是否操作到同一个浏览器中的当前地图。如果站点响应头禁止 iframe，官方 Sidebar Browser 不能从客户端绕过；应回退到系统浏览器或向 PetitMaker 维护者询问正式嵌入支持，不做剥离安全响应头的代理。
 
 ## 上游资料
 

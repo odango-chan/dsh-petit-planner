@@ -21,6 +21,11 @@ export const updateCheckSchema = z.strictObject({
   }),
 })
 
+export const connectionSchema = z.strictObject({
+  state: z.enum(['CONNECTED', 'WAITING', 'NOT_READY', 'WRONG_MODE', 'BUSY', 'UNAVAILABLE']),
+  url: z.string().nullable(),
+})
+
 function codec(schema, typeSymbol, description) {
   return {
     mode: 'strict',
@@ -31,9 +36,22 @@ function codec(schema, typeSymbol, description) {
   }
 }
 
+function parameter(name, schema, description) {
+  const value = codec(schema, `dsh-petit-planner/${name}`, description)
+  return { name, source: 'json', codec: value, strictCodec: value }
+}
+
 export const TYPERT_REMOTE = createTypertRemoteInfo({
   package: 'dsh-petit-planner',
   methods: {
+    'petitPlanner/getConnection': {
+      service: 'petitPlannerUpdater',
+      invocation: { kind: 'direct' },
+      parameters: [parameter('sessionId', z.string().min(1).max(256), 'Current Session identity'),
+        parameter('wantLink', z.boolean(), 'Return the transient pairing URL only on explicit user action')],
+      result: codec(connectionSchema, 'dsh-petit-planner/ConnectionStatus', 'Current connection state'),
+      description: 'Read the current PetitMaker MCP connection without changing the map.',
+    },
     'petitPlanner/getStatus': {
       service: 'petitPlannerUpdater',
       invocation: { kind: 'direct' },

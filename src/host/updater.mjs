@@ -1,27 +1,13 @@
 import { dshPath } from '@deepseek-ai/dsh-home-paths'
 import { RemoteError, TypertRemoteService, principalOf } from '@deepseek-ai/dsh-typert-protocol'
 import { TYPERT_REMOTE } from '../remote.mjs'
+import { readUpdaterStatus } from './status.mjs'
+import { readConnection } from './connection.mjs'
 
-const PLUGIN_VERSION = '0.1.0'
-const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
-
-async function readJson(file) {
-  try {
-    return JSON.parse(await readFile(file, 'utf8'))
-  } catch (error) {
-    if (error?.code === 'ENOENT') return undefined
-    throw error
-  }
-}
-
-function versionOf(manifest, field) {
-  const value = manifest?.[field] ?? manifest?.version
-  return typeof value === 'string' ? value : undefined
-}
-
+const PLUGIN_VERSION = '0.1.1'
 /** Owner-only local status and release-source reporting for Petit Planner. */
 export class PetitPlannerUpdater extends TypertRemoteService {
-  static inject = ['typert', 'typertGateway']
+  static inject = ['typert', 'typertGateway', 'agents', 'agentPresets', 'tools', 'sessionController']
 
   constructor(ctx) {
     super(ctx, 'petitPlannerUpdater', { namespace: 'petitPlanner' })
@@ -39,6 +25,12 @@ export class PetitPlannerUpdater extends TypertRemoteService {
       dataRoot: dshPath('data', 'petit-planner'),
       pluginVersion: PLUGIN_VERSION,
     })
+  }
+
+  async getConnection(sessionId, wantLink) {
+    this.assertOwner()
+    try { return await readConnection(this.ctx, sessionId, wantLink) }
+    catch { return { state: 'UNAVAILABLE', url: null } }
   }
 
   async checkUpdates() {
@@ -59,7 +51,8 @@ export class PetitPlannerUpdater extends TypertRemoteService {
 /** Register the generated Remote contract and the local updater service. */
 export function applyUpdater(ctx) {
   ctx.inject(['typert'], scope => {
-    scope.effect(() => scope.typert.remotes.register(TYPERT_REMOTE), 'petit-planner: Typert Remote contribution')
+    scope.effect(() => scope.typert.register({ package: TYPERT_REMOTE.package, face: 'host', schemas: [],
+      model: { services: [], events: [], objects: [] }, invocations: TYPERT_REMOTE.descriptors }), 'petit-planner: Typert Remote contribution')
   })
   ctx.plugin(PetitPlannerUpdater)
 }
