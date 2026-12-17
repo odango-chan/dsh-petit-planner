@@ -24,6 +24,13 @@
 
 [田园小宅地图存档](examples/cottage-garden.json) 由 PetitMaker 2.5.882 自身的 file-mode MCP 建造并导出。打开谷地工坊，导入 JSON，在地图坐标 (100,70)–(121,84) 查看住宅、农田、花田与连接小路，切换 3D 查看。该地图是独立的测试模板，勿覆盖自己的规划地图。详见 [设计与 DSH 提示词](examples/cottage-garden.md) 和 [验收记录](examples/verification.md)。
 
+## Demo V2：攻略知识驱动的田园样板
+
+[导入新版地图](examples/cottage-garden-v2.json)，查看坐标 (100,70)–(127,102) 的住宅、30 株作物、40 株杂交亲本、24 株观赏花、4 棵果树，以及后续稀有亲本预留区。V1 保留为比较基线。新版地图通过真实 PetitMaker 导出重读与几何验证，建造检查仍报告有意的西向接入不对称；不宣称游戏内杂交效率或真实 3D 美学已经验收。
+
+- [V2 设计与验收](examples/verification-v2.md)
+- [公测杂交知识与来源](skills/outdoor-planning/references/flower-breeding.md)
+
 ## 示例
 
 > 先读取选区、区域负载与现有物品。保留原有道路及可用花田；我想要杂交田和好看的观赏花田，维护时方便通行。先给我功能优先和美观优先两套方案，材料仅使用我确认拥有的物品；不确定的负载和杂交规则单独列出，不要修改地图。
@@ -59,4 +66,5 @@ npm run test:mcp -- /path/to/package/petitmaker-mcp.mjs
 - [DSH Agent Preset](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/preset/agent-preset)
 - [DSH MCP Client](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-client)
 - [PetitMaker](https://github.com/Stry233/PetitMaker) — reviewed upstream commit b334d02681a93476af30f55582883b2c6470b141
+
 
