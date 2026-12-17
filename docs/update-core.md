@@ -89,7 +89,7 @@ Skill activation is a mutating operation. The caller must obtain explicit user c
 
 ## P0-C.2.1 Host integration slice (2026-12-17)
 
-Status: implemented as a Host-side integration slice; Client settings page and runtime acceptance remain NOT_RUN.
+Status: Host and Client status-page sources are implemented; real DSH 0.3.0-rc.3 runtime acceptance remains NOT_RUN.
 
 ### Host plugin and Remote contract
 
@@ -98,8 +98,9 @@ Status: implemented as a Host-side integration slice; Client settings page and r
 - The shared `src/remote.mjs` defines the explicit DSH Typert contribution and JSON schemas for:
   - `petitPlanner.getStatus()`: local Plugin / Skill / Knowledge version and activation state.
   - `petitPlanner.checkUpdates()`: current release-source availability.
-- The Host registers that contribution through `ctx.typert.remotes.register()`; no custom HTTP endpoint or second RPC channel is introduced.
+- The Host registers that contribution through `ctx.typert.remotes.register()`; the Client mounts the same contribution through `ctx.remote.$mount(TYPERT_REMOTE)`. No custom HTTP endpoint or second RPC channel is introduced.
 - Both methods are Owner-only. They are read-only in this slice.
+- The Client adds a Plugins-page `plugins.row.config` row under `dsh-petit-planner-profile#petit-planner-updater`, showing Plugin / Skill / Knowledge versions, Skill and Knowledge activation states, and release-source availability. It exposes a user-triggered Check Updates action; the Host currently returns `SOURCE_UNAVAILABLE`.
 - Since no Skill or Knowledge release channel has been selected, `checkUpdates()` returns `SOURCE_UNAVAILABLE` without making a network request.
 
 ### Skill provider roots
@@ -116,10 +117,21 @@ The updater writes only into the plugin-owned data directory. DSH remains respon
 The static Bundle check now verifies both Host plugin registration and the two Skill roots. CI also syntax-checks the Host entry and Remote contribution.
 
 Not yet implemented or verified:
-1. Client `./client` entry and Plugins-page `plugins.row.config` settings page.
-2. Client `ctx.remote.$mount(TYPERT_REMOTE)` wiring and the actual Host-to-Client call in a real DSH 0.3.0-rc.3 runtime.
-3. Skill / Knowledge release discovery, download, production trust-root provisioning and key rotation.
-4. User-confirmed install and rollback UI, and the mutation endpoints.
-5. DSH watcher refresh after a real Host-side `SKILL.md` replacement on Windows and Linux.
+1. Real DSH 0.3.0-rc.3 runtime acceptance of the Client module, Plugins-page slot, Remote mount and Host-to-Client calls.
+2. Skill / Knowledge release discovery, download, production trust-root provisioning and key rotation.
+3. User-confirmed install and rollback UI, and the mutation endpoints.
+4. DSH watcher refresh after a real Host-side `SKILL.md` replacement on Windows and Linux.
 
 This slice must not be described as a completed Host/Client loop or as an accepted P0-C release manager.
+
+
+### P0-C.2.2 Client status page and module build (2026-12-17)
+
+- Added `src/client/index.mjs` as the Client entry with plugin name `petit-planner-updater`.
+- The Client mounts the shared Typert contribution with `ctx.remote.$mount(TYPERT_REMOTE)` and calls only the two read-only Host methods.
+- Added a Plugins-page `plugins.row.config` slot registration keyed to `dsh-petit-planner-profile#petit-planner-updater`.
+- The page shows independent Plugin / Skill / Knowledge versions and Skill / Knowledge activation states, release-source configuration, and an explicit Check Updates button.
+- Added a reproducible esbuild wrapper that emits `lib/client.js` in the DSH Client ModuleLoader factory format. DSH modules remain external through `dsh.client.external`; the Typert `remote-info` subpath is provided by the DSH module table.
+- The CI installs package dependencies, builds the Client module, then runs `npm pack --dry-run` on Ubuntu and Windows.
+
+This remains a status/check UI only. It does not yet expose install, activation, rollback or update-confirmation actions. A successful build does not prove that the module has been loaded by a real DSH UI.
