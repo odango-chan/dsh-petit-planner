@@ -8,8 +8,11 @@ Loader.add_constructor("tag:yaml.org,2002:js", lambda loader, node: loader.const
 manifest = json.loads((root / "package.json").read_text())
 patch = yaml.load((root / manifest["dsh"]["bundle"]["patch"]).read_text(), Loader=Loader)
 assert len(patch) == 1 and list(patch[0]) == ["insert"]
-assert len(patch[0]["insert"]) == 1
-row = patch[0]["insert"][0]
+assert len(patch[0]["insert"]) == 2
+entries = {entry["id"]: entry for entry in patch[0]["insert"]}
+updater = entries["petit-planner-updater"]
+assert updater["name"] == manifest["name"]
+row = entries["preset-petit-planner"]
 assert row["name"] == "@deepseek-ai/dsh-agent-preset"
 assert row["config"]["id"] == "petit-planner"
 plugins = {p["id"]: p for p in row["config"]["plugins"]}
@@ -19,7 +22,12 @@ mcp = plugins["mcp-petitmaker"]["config"]
 assert mcp["transport"] == "stdio" and mcp["serverName"] == "petitmaker"
 assert "petitmaker-mcp@2.5.882" in mcp["args"]
 assert "env" not in mcp
-assert "dsh-petit-planner/package.json" in plugins["skill-filesystem"]["config"]["customSkillDirs"][0]
+skill_config = plugins["skill-filesystem"]["config"]
+assert skill_config["customSkillDirs"] == ["dshPath('data', 'petit-planner', 'skills', 'current')"]
+assert "dsh-petit-planner/package.json" in skill_config["bundledSkillDir"]
+assert manifest["main"] == "./src/index.mjs"
+assert manifest["exports"]["./remote"] == "./src/remote.mjs"
+assert "@deepseek-ai/dsh-typert-protocol" in manifest["peerDependencies"]
 skill = (root / "skills/outdoor-planning/SKILL.md").read_text()
 front = yaml.safe_load(skill.split("---", 2)[1])
 assert front["name"] == "outdoor-planning"
