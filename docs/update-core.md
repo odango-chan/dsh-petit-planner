@@ -85,3 +85,41 @@ Skill activation is a mutating operation. The caller must obtain explicit user c
 ## Verification
 
 `npm run test:updater` runs the Node built-in test suite. The main `npm test` command includes these tests after the existing Bundle and exported-map checks.
+
+
+## P0-C.2.1 Host integration slice (2026-12-17)
+
+Status: implemented as a Host-side integration slice; Client settings page and runtime acceptance remain NOT_RUN.
+
+### Host plugin and Remote contract
+
+- Bundle patch now inserts the Host plugin entry `petit-planner-updater` from the existing `dsh-petit-planner` package.
+- The Host plugin registers `PetitPlannerUpdater` as a `TypertRemoteService` under service key `petitPlannerUpdater` and namespace `petitPlanner`.
+- The shared `src/remote.mjs` defines the explicit DSH Typert contribution and JSON schemas for:
+  - `petitPlanner.getStatus()`: local Plugin / Skill / Knowledge version and activation state.
+  - `petitPlanner.checkUpdates()`: current release-source availability.
+- The Host registers that contribution through `ctx.typert.remotes.register()`; no custom HTTP endpoint or second RPC channel is introduced.
+- Both methods are Owner-only. They are read-only in this slice.
+- Since no Skill or Knowledge release channel has been selected, `checkUpdates()` returns `SOURCE_UNAVAILABLE` without making a network request.
+
+### Skill provider roots
+
+The Agent Preset continues to mount DSH's official `skill-filesystem` provider. Its roots now follow the P0-B candidate contract:
+
+- `customSkillDirs`: `dshPath('data', 'petit-planner', 'skills', 'current')` (rank 300).
+- `bundledSkillDir`: the package's existing `skills/` directory (rank 600).
+
+The updater writes only into the plugin-owned data directory. DSH remains responsible for discovery, priority resolution and watcher-driven refresh. No custom Skill Registry or watcher is introduced.
+
+### Verification and limits
+
+The static Bundle check now verifies both Host plugin registration and the two Skill roots. CI also syntax-checks the Host entry and Remote contribution.
+
+Not yet implemented or verified:
+1. Client `./client` entry and Plugins-page `plugins.row.config` settings page.
+2. Client `ctx.remote.$mount(TYPERT_REMOTE)` wiring and the actual Host-to-Client call in a real DSH 0.3.0-rc.3 runtime.
+3. Skill / Knowledge release discovery, download, production trust-root provisioning and key rotation.
+4. User-confirmed install and rollback UI, and the mutation endpoints.
+5. DSH watcher refresh after a real Host-side `SKILL.md` replacement on Windows and Linux.
+
+This slice must not be described as a completed Host/Client loop or as an accepted P0-C release manager.
