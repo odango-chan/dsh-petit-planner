@@ -8,7 +8,8 @@
     ".": "./src/index.mjs",
     "./remote": "./src/remote.mjs",
     "./package.json": "./package.json",
-    "./cordis.patch.yml": "./cordis.patch.yml"
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./client": "./lib/client.js"
   },
   "files": [
     "cordis.patch.yml",
@@ -18,11 +19,30 @@
     "src",
     "src/remote.mjs",
     "src/host",
-    "src/index.mjs"
+    "src/index.mjs",
+    "lib/client.js",
+    "src/client"
   ],
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "external": [
+        "@deepseek-ai/dsh-api-gateway/client",
+        "@deepseek-ai/dsh-client-ui-slots/client",
+        "@deepseek-ai/dsh-client-locale/client",
+        "@deepseek-ai/dsh-client-ui-plugin-manager/client",
+        "react"
+      ],
+      "inject": [
+        "@deepseek-ai/dsh-api-gateway",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ],
+      "platform": "web",
+      "immediately": true
     }
   },
   "engines": {
@@ -30,18 +50,27 @@
     "dsh": ">=0.3.0-rc.2 <0.4.0"
   },
   "scripts": {
-    "test": "python3 tests/check_bundle.py && python3 tests/check-demo-v2.py && node --test tests/update-core.test.mjs && npm run check:host",
+    "test": "python3 tests/check_bundle.py && python3 tests/check-demo-v2.py && node --test tests/update-core.test.mjs && npm run check:host && npm run check:client",
     "test:mcp": "node tests/probe-mcp.mjs",
     "test:updater": "node --test tests/update-core.test.mjs",
-    "check:host": "node --check src/index.mjs && node --check src/remote.mjs && node --check src/host/updater.mjs"
+    "check:host": "node --check src/index.mjs && node --check src/remote.mjs && node --check src/host/updater.mjs",
+    "build:client": "node scripts/build-client.mjs",
+    "check:client": "node --check src/client/index.mjs && node --check scripts/build-client.mjs"
   },
   "main": "./src/index.mjs",
   "peerDependencies": {
     "@deepseek-ai/cordis": "0.3.0-rc.3",
     "@deepseek-ai/dsh-home-paths": "0.3.0-rc.3",
-    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.3"
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-api-gateway": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-rc.3"
   },
   "dependencies": {
     "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }
