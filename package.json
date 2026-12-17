@@ -8,7 +8,12 @@
     "./package.json": "./package.json",
     "./cordis.patch.yml": "./cordis.patch.yml"
   },
-  "files": ["cordis.patch.yml", "skills", "README.md"],
+  "files": [
+    "cordis.patch.yml",
+    "skills",
+    "README.md",
+    "examples"
+  ],
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

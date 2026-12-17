@@ -1,6 +1,6 @@
 # dsh-petit-planner
 
-星布谷地室外规划助手。在 DeepSeek Harness 中增加「星布谷地 · Petit Planner」模式，通过 PetitMaker MCP 操作谷地工坊的当前地图，以其原有 3D 编辑器展示结果。非游戏官方插件，不修改游戏或 DSH 本体。
+星布谷地室外家园景观设计 Agent。在 DeepSeek Harness 中增加「星布谷地 · Petit Planner」模式，通过 PetitMaker MCP 操作谷地工坊的当前地图，以其原有 3D 编辑器展示结果。非游戏官方插件，不修改游戏或 DSH 本体。
 
 ## Demo 安装
 
@@ -19,6 +19,10 @@
 5. 打开室外地图的副本，在编辑器圈选区域，保留编辑审批；使用下方示例。先确认方案再修改，最后在原编辑器切换 3D 检查效果。
 
 固定的 MCP 版本避免无提示执行任意新发布程序。npx 在首次执行时从 npm 获取该版本。若官方站点与 MCP 版本不兼容，停止并显式更新版本，重新执行协议测试，不绕过版本校验。
+
+## 可导入的实测样板
+
+[田园小宅地图存档](examples/cottage-garden.json) 由 PetitMaker 2.5.882 自身的 file-mode MCP 建造并导出。打开谷地工坊，导入 JSON，在地图坐标 (100,70)–(121,84) 查看住宅、农田、花田与连接小路，切换 3D 查看。该地图是独立的测试模板，勿覆盖自己的规划地图。详见 [设计与 DSH 提示词](examples/cottage-garden.md) 和 [验收记录](examples/verification.md)。
 
 ## 示例
 
@@ -55,3 +59,4 @@ npm run test:mcp -- /path/to/package/petitmaker-mcp.mjs
 - [DSH Agent Preset](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/preset/agent-preset)
 - [DSH MCP Client](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-client)
 - [PetitMaker](https://github.com/Stry233/PetitMaker) — reviewed upstream commit b334d02681a93476af30f55582883b2c6470b141
+
