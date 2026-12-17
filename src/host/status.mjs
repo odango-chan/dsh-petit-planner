@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { lstat, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
@@ -19,6 +19,19 @@ function versionOf(manifest, field) {
   return typeof value === 'string' && VERSION_PATTERN.test(value) ? value : undefined
 }
 
+async function hasSkillEntrypoint(dataRoot, manifest) {
+  if (manifest?.packageId !== 'outdoor-planning'
+    || !Array.isArray(manifest.files)
+    || !manifest.files.some(file => file?.path === 'outdoor-planning/SKILL.md')) return false
+  try {
+    const stat = await lstat(path.join(dataRoot, 'skills', 'current', 'outdoor-planning', 'SKILL.md'))
+    return stat.isFile() && !stat.isSymbolicLink()
+  } catch (error) {
+    if (error?.code === 'ENOENT') return false
+    throw error
+  }
+}
+
 /**
  * Read local updater state without network access or mutation.
  * The ACTIVE_UNVERIFIED state means a directory/pointer is selected; it does
@@ -33,6 +46,8 @@ export async function readUpdaterStatus({ dataRoot, pluginVersion }) {
   const skillVersion = skillManifest === undefined || skillManifest === INVALID_JSON
     ? undefined
     : versionOf(skillManifest, 'skillVersion')
+  const skillEntrypointPresent = skillVersion !== undefined
+    && await hasSkillEntrypoint(dataRoot, skillManifest)
 
   const pointerVersion = knowledgePointer !== undefined && knowledgePointer !== INVALID_JSON
     && typeof knowledgePointer?.version === 'string' && VERSION_PATTERN.test(knowledgePointer.version)
@@ -51,7 +66,7 @@ export async function readUpdaterStatus({ dataRoot, pluginVersion }) {
     knowledgeVersion: knowledgeManifestVersion ?? pointerVersion ?? null,
     skillState: skillManifest === undefined
       ? 'NOT_INSTALLED'
-      : skillVersion === undefined ? 'INVALID' : 'ACTIVE_UNVERIFIED',
+      : skillVersion === undefined || !skillEntrypointPresent ? 'INVALID' : 'ACTIVE_UNVERIFIED',
     knowledgeState: knowledgePointer === undefined
       ? 'NOT_INSTALLED'
       : pointerVersion !== undefined && knowledgeManifestVersion === pointerVersion
