@@ -55,9 +55,9 @@ export class PetitPlannerUpdater extends TypertRemoteService {
       pluginVersion: PLUGIN_VERSION,
       skillVersion: skillVersion ?? null,
       knowledgeVersion: knowledgeVersion ?? null,
-      skillState: skillManifest ? (skillVersion ? 'ACTIVE' : 'INVALID') : 'NOT_INSTALLED',
+      skillState: skillManifest ? (skillVersion ? 'ACTIVE_UNVERIFIED' : 'INVALID') : 'NOT_INSTALLED',
       knowledgeState: knowledgePointer
-        ? (knowledgeVersion ? 'ACTIVE' : 'INVALID')
+        ? (knowledgeManifest && knowledgeVersion ? 'ACTIVE_UNVERIFIED' : 'INVALID')
         : 'NOT_INSTALLED',
       releaseSourceConfigured: false,
     }
