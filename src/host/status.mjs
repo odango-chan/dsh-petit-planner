@@ -15,12 +15,19 @@ async function readJson(file) {
 }
 
 function versionOf(manifest, field) {
-  const value = manifest?.[field] ?? manifest?.version
+  const value = manifest?.[field]
   return typeof value === 'string' && VERSION_PATTERN.test(value) ? value : undefined
 }
 
 async function hasSkillEntrypoint(dataRoot, manifest) {
   if (manifest?.skillId !== 'outdoor-planning'
+    || typeof manifest.skillFormatVersion !== 'string'
+    || typeof manifest.minimumPluginApi !== 'string'
+    || typeof manifest.supportedKnowledgeSchema !== 'string'
+    || typeof manifest.dshCompatibility !== 'string'
+    || typeof manifest.publishedAt !== 'string'
+    || Number.isNaN(Date.parse(manifest.publishedAt))
+    || typeof manifest.releaseNotes !== 'string'
     || !Array.isArray(manifest.files)
     || !manifest.files.some(file => file?.path === 'outdoor-planning/SKILL.md')) return false
   try {
@@ -60,6 +67,16 @@ export async function readUpdaterStatus({ dataRoot, pluginVersion }) {
     ? undefined
     : versionOf(knowledgeManifest, 'knowledgeVersion')
 
+  const knowledgeManifestShapeValid = knowledgeManifest?.packageId === 'petit-planner-knowledge'
+    && typeof knowledgeManifest.knowledgeSchemaVersion === 'string'
+    && typeof knowledgeManifest.gameVersion === 'string'
+    && typeof knowledgeManifest.sourceRevision === 'string'
+    && typeof knowledgeManifest.minimumPluginApi === 'string'
+    && typeof knowledgeManifest.publishedAt === 'string'
+    && !Number.isNaN(Date.parse(knowledgeManifest.publishedAt))
+    && typeof knowledgeManifest.releaseNotes === 'string'
+    && Array.isArray(knowledgeManifest.files)
+
   return {
     pluginVersion,
     skillVersion: skillVersion ?? null,
@@ -70,8 +87,7 @@ export async function readUpdaterStatus({ dataRoot, pluginVersion }) {
     knowledgeState: knowledgePointer === undefined
       ? 'NOT_INSTALLED'
       : pointerVersion !== undefined && knowledgeManifestVersion === pointerVersion
-        && knowledgeManifest?.packageId === 'petit-planner-knowledge'
-        ? 'ACTIVE_UNVERIFIED'
+        && knowledgeManifestShapeValid ? 'ACTIVE_UNVERIFIED'
         : 'INVALID',
     releaseSourceConfigured: false,
   }
