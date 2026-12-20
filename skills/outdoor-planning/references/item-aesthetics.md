@@ -61,7 +61,7 @@
 | [石园假山](https://github.com/Stry233/PetitMaker/blob/b334d02681a93476af30f55582883b2c6470b141/src/assets/icons/catalog/decoration-stone-garden-rockery.png) | `decoration-stone-garden-rockery` / stone-garden | 粉棕不规则竖石、镂孔及浅色多边形底座（目录主色：brown） | 东方石园；高 | 独立焦点配低苔石和素石座；勿与多座高石挤在一起 |
 | [拾穗路灯](https://github.com/Stry233/PetitMaker/blob/b334d02681a93476af30f55582883b2c6470b141/src/assets/icons/catalog/decoration-grainharvesters-streetlamp.png) | `decoration-grainharvesters-streetlamp` / grainharvester | 橙色柱身、黄色麦穗顶饰、两侧深棕蓝灰灯箱（目录主色：orange、brown） | 暖色丰收；高 | 农宅入口或关键转角，避免在田边每格重复 |
 
-目录其余候选见 [688 项全量静态索引](catalog/README.md)，没有视觉记录的条目不是已审核物件。
+另外 635 件已在分类联系表中逐件观察，并在 [688 项完整视觉候选索引](catalog/README.md) 记录简短外观及实际缩略图色卡；本页只保留带详细搭配建议的 53 件。分类联系表观察不等同于逐张详细核对或实际 3D 体验。
 
 ## 维护
 

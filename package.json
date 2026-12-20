@@ -1,6 +1,6 @@
 {
   "name": "dsh-petit-planner",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Petit Planet outdoor planning preset for DeepSeek Harness and PetitMaker",
   "private": true,
   "type": "module",
