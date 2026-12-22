@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -27,6 +28,53 @@ test('serializes concurrent transactions for the same component', async (t) => {
   }
   const nextRelease = await acquireComponentLock({ dataDirectory: root, component: 'skill' })
   await nextRelease()
+})
+
+test('excludes a competing DSH Host process using the same data directory', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'petit-lock-process-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const marker = path.join(root, 'child-ready')
+  const script = `
+    import { acquireComponentLock } from './src/host/transaction-lock.mjs'
+    import { writeFile } from 'node:fs/promises'
+    const [dataDirectory, marker] = process.argv.slice(1)
+    const release = await acquireComponentLock({ dataDirectory, component: 'skill', operationId: 'child-process' })
+    await writeFile(marker, 'ready')
+    await new Promise(resolve => setTimeout(resolve, 350))
+    await release()
+  `
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script, root, marker], {
+    cwd: path.resolve('.'),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let childOutput = ''
+  child.stderr.setEncoding('utf8')
+  child.stderr.on('data', chunk => { childOutput += chunk })
+  try {
+    const deadline = Date.now() + 5000
+    while (Date.now() < deadline) {
+      try {
+        await access(marker)
+        break
+      } catch {
+        if (child.exitCode !== null) throw new Error('lock worker exited early: ' + childOutput)
+        await new Promise(resolve => setTimeout(resolve, 20))
+      }
+    }
+    await access(marker)
+    await assert.rejects(
+      acquireComponentLock({ dataDirectory: root, component: 'skill' }),
+      error => error instanceof UpdaterLockError
+        && error.code === 'UPDATER_LOCKED'
+        && error.details.state.owner.operationId === 'child-process',
+    )
+  } finally {
+    if (child.exitCode === null) child.kill()
+    await new Promise(resolve => {
+      if (child.exitCode !== null) resolve()
+      else child.once('exit', resolve)
+    })
+  }
 })
 
 test('allows Skill and Knowledge transactions to proceed independently', async (t) => {
