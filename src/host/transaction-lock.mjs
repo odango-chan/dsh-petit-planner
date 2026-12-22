@@ -92,7 +92,8 @@ async function readLockState(lockDirectory, { orphanGraceMs = DEFAULT_ORPHAN_GRA
   if (owner === null || typeof owner !== 'object' || Array.isArray(owner)
     || !Number.isSafeInteger(owner.pid) || owner.pid <= 0
     || typeof owner.host !== 'string'
-    || typeof owner.token !== 'string'
+    || typeof owner.token !== 'string' || owner.token.length === 0
+    || typeof owner.operationId !== 'string' || owner.operationId.length === 0
     || typeof owner.acquiredAt !== 'string'
     || Number.isNaN(Date.parse(owner.acquiredAt))) {
     throw new UpdaterLockError('UPDATER_LOCK_OWNER_INVALID', 'Updater lock owner metadata is malformed.', { ownerPath })
@@ -218,6 +219,10 @@ export async function acquireComponentLock({
         })
       }
       await new Promise((resolve, reject) => {
+        if (signal?.aborted) {
+          reject(new UpdaterLockError('UPDATER_LOCK_ABORTED', 'Waiting for the updater lock was aborted.', { component }))
+          return
+        }
         let onAbort
         const timer = setTimeout(() => {
           if (signal && onAbort) signal.removeEventListener('abort', onAbort)
