@@ -75,14 +75,22 @@ async function readLockState(lockDirectory, { orphanGraceMs = DEFAULT_ORPHAN_GRA
     }
     owner = JSON.parse(await readFile(ownerPath, 'utf8'))
   } catch (error) {
-    if (error?.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error
-    const ageMs = Math.max(0, Date.now() - directoryStat.mtimeMs)
-    return {
-      state: ageMs >= orphanGraceMs ? 'ORPHANED' : 'INITIALIZING',
-      stale: ageMs >= orphanGraceMs,
-      ageMs,
-      owner: undefined,
+    if (error?.code === 'ENOENT') {
+      const ageMs = Math.max(0, Date.now() - directoryStat.mtimeMs)
+      return {
+        state: ageMs >= orphanGraceMs ? 'ORPHANED' : 'INITIALIZING',
+        stale: ageMs >= orphanGraceMs,
+        ageMs,
+        owner: undefined,
+      }
     }
+    if (error instanceof SyntaxError) {
+      throw new UpdaterLockError('UPDATER_LOCK_OWNER_INVALID', 'Updater lock owner metadata is not valid JSON.', { ownerPath })
+    }
+    throw error
+  }
+  /* unreachable */
+  const ageMs = Math.max(0, Date.now() - directoryStat.mtimeMs)
   }
 
   if (owner === null || typeof owner !== 'object' || Array.isArray(owner)
@@ -214,14 +222,18 @@ export async function acquireComponentLock({
         })
       }
       await new Promise((resolve, reject) => {
-        const timer = setTimeout(resolve, pollIntervalMs)
+        let onAbort
+        const timer = setTimeout(() => {
+          if (signal && onAbort) signal.removeEventListener('abort', onAbort)
+          resolve()
+        }, pollIntervalMs)
         if (signal) {
-          const onAbort = () => {
+          onAbort = () => {
             clearTimeout(timer)
+            signal.removeEventListener('abort', onAbort)
             reject(new UpdaterLockError('UPDATER_LOCK_ABORTED', 'Waiting for the updater lock was aborted.', { component }))
           }
           signal.addEventListener('abort', onAbort, { once: true })
-          timer.unref?.()
         }
       })
     }
