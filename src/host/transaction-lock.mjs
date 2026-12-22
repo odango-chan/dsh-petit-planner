@@ -89,10 +89,6 @@ async function readLockState(lockDirectory, { orphanGraceMs = DEFAULT_ORPHAN_GRA
     }
     throw error
   }
-  /* unreachable */
-  const ageMs = Math.max(0, Date.now() - directoryStat.mtimeMs)
-  }
-
   if (owner === null || typeof owner !== 'object' || Array.isArray(owner)
     || !Number.isSafeInteger(owner.pid) || owner.pid <= 0
     || typeof owner.host !== 'string'
