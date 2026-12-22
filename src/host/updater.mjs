@@ -1,6 +1,7 @@
 import { dshPath } from '@deepseek-ai/dsh-home-paths'
 import { RemoteError, TypertRemoteService, principalOf } from '@deepseek-ai/dsh-typert-protocol'
 import { readUpdaterStatus } from './status.mjs'
+import { withComponentLock } from './transaction-lock.mjs'
 
 const PLUGIN_VERSION = '0.1.0'
 
@@ -20,6 +21,18 @@ export class PetitPlannerUpdater extends TypertRemoteService {
         {},
       )
     }
+  }
+
+  /** Serialize one future Skill or Knowledge mutation across DSH Host processes. */
+  runUpdateTransaction(component, operation, options = {}) {
+    return withComponentLock({
+      dataDirectory: dshPath('data', 'petit-planner'),
+      component,
+      operationId: options.operationId,
+      timeoutMs: options.timeoutMs ?? 0,
+      pollIntervalMs: options.pollIntervalMs,
+      signal: options.signal,
+    }, operation)
   }
 
   async getStatus() {
