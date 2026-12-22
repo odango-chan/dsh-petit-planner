@@ -141,3 +141,29 @@ This slice must not be described as a completed Host/Client loop or as an accept
 - The CI installs package dependencies, builds the Client module, then runs `npm pack --dry-run` on Ubuntu and Windows.
 
 This remains a status/check UI only. It does not yet expose install, activation, rollback or update-confirmation actions. A successful build does not prove that the module has been loaded by a real DSH UI.
+
+
+## P0-C.3a：更新事务协调基础（2026-12-22）
+
+Status: implemented as a channel-neutral foundation; not yet wired to mutation Remote methods because those methods and user-confirmation UI are not part of the current read-only P0-C.2 contract.
+
+### Cross-process component locks
+
+- `src/host/transaction-lock.mjs` adds exclusive filesystem locks under `$DSH_HOME/data/petit-planner/locks/`.
+- Skill and Knowledge use independent lock names and can proceed concurrently; operations targeting the same component are serialized across Host processes.
+- Lock metadata records PID, host, operation ID and acquisition time. Lock release verifies the recorded owner and random token before removing the lock.
+- `withComponentLock()` guarantees release in a `finally` path when the operation succeeds or throws.
+- A dead local PID or an old lock directory without owner metadata is reported as `STALE` / `ORPHANED`. Stale locks are never removed automatically. The current slice deliberately fails closed and requires a separate, explicit recovery decision; it does not risk deleting a lock that may have been reacquired by another process.
+- `PetitPlannerUpdater.runUpdateTransaction(component, operation)` is an internal Host helper for future install/activate/rollback handlers. It is not part of the Remote API and no mutation action is exposed yet.
+
+### Validation
+
+The Node test suite covers same-component exclusion, independent Skill/Knowledge locks, bounded waiting, release after operation failure, stale-lock fail-closed behavior and malformed owner metadata. The existing Ubuntu/Windows CI matrix validates this code on both operating systems.
+
+### Still pending
+
+- Wire the coordinator into future install/activate/rollback transactions and Host startup recovery.
+- Add an explicit Owner-confirmed stale-lock recovery flow after defining its UX and audit record.
+- Freeze Skill and Knowledge release channels and the production trust-root/keyId mapping before implementing release discovery or download.
+- Keep DSH Plugin updates delegated to the native Plugin Manager; do not introduce a second Plugin updater.
+- No automatic update, timer, background polling, release source or production key is configured by this slice.
